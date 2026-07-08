@@ -2,10 +2,15 @@
 
 #pragma once
 #include "CoreMinimal.h"
-#include "UObject/GCObject.h"
 #include "Templates/SharedPointer.h"
 #include "Editors/Util/PaperZDEditorDelegates.h"
 #include "ITimeSlider.h"
+#include "Util/PaperZDVersionCompatibility.h"
+#include "Runtime/Launch/Resources/Version.h"
+
+#if PAPERZD_UE_5_3_OR_LATER
+#include "AnimatedRange.h"
+#endif
 
 class UPaperZDAnimSequence;
 class FPaperZDAnimationSourceViewportClient;

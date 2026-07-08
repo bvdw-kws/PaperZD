@@ -31,6 +31,12 @@ struct FPaperZDCustomVersion
 		//Added the animation source object
 		AnimationSourceAdded = 6,
 
+		//Added the custom component reference picker
+		AddedCustomComponentPicker = 7,
+
+		//Added composite layers
+		AddedCompositeLayers = 8,
+
 		// -----<new versions can be added above this line>-------------------------------------------------
 		VersionPlusOne,
 		LatestVersion = VersionPlusOne - 1

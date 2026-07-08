@@ -5,6 +5,7 @@
 #include "SEditorViewport.h"
 #include "SCommonEditorViewportToolbarBase.h"
 #include "PaperZDAnimationSourceViewportClient.h"
+#include "Util/PaperZDVersionCompatibility.h"
 
 class UPaperZDAnimationSource;
 
@@ -29,9 +30,15 @@ public:
 	// SEditorViewport interface
 	virtual void BindCommands() override;
 	virtual TSharedRef<FEditorViewportClient> MakeEditorViewportClient() override;
-	virtual TSharedPtr<SWidget> MakeViewportToolbar() override;
 	virtual EVisibility GetTransformToolbarVisibility() const override;
 	virtual void OnFocusViewportToSelection() override;
+
+#if PAPERZD_UE_5_7_OR_LATER 
+	virtual TSharedPtr<SWidget> BuildViewportToolbar() override { return SNew(SVerticalBox); }
+#else
+	virtual TSharedPtr<SWidget> MakeViewportToolbar() override { return SNew(SVerticalBox); }
+#endif
+	
 	// End of SEditorViewport interface
 
 	// ICommonEditorViewportToolbarInfoProvider interface

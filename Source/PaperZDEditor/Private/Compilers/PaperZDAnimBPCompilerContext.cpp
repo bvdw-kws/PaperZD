@@ -329,8 +329,8 @@ void FPaperZDAnimBPCompilerContext::OnPostCDOCompiled(const UObject::FPostCDOCom
 	//We don't support blueprint inheritance for PaperZD, but adding extra measures if we ever need it is pretty easy
 	for (UPaperZDAnimBPGeneratedClass* ClassWithInputHandlers = NewAnimBlueprintClass; ClassWithInputHandlers != nullptr; ClassWithInputHandlers = Cast<UPaperZDAnimBPGeneratedClass>(ClassWithInputHandlers->GetSuperClass()))
 	{
-		FPaperZDExposedValueHandler::InitClass(ClassWithInputHandlers->EvaluateGraphExposedInputs, NewAnimBlueprintClass->ClassDefaultObject);
-		ClassWithInputHandlers->CacheRequiredNodes(NewAnimBlueprintClass->ClassDefaultObject);
+		FPaperZDExposedValueHandler::InitClass(ClassWithInputHandlers->EvaluateGraphExposedInputs, NewAnimBlueprintClass->GetDefaultObject());
+		ClassWithInputHandlers->CacheRequiredNodes(NewAnimBlueprintClass->GetDefaultObject());
 	}
 }
 
@@ -390,7 +390,8 @@ void FPaperZDAnimBPCompilerContext::ProcessAllAnimationNodes()
 
 void FPaperZDAnimBPCompilerContext::ExpandSplitPins(UEdGraph* Graph)
 {
-	for (TArray<UEdGraphNode*>::TIterator NodeIt(Graph->Nodes); NodeIt; ++NodeIt)
+	//ExpandSplitPins can change the size of the array, so we're better of using an iterator instead
+	for (auto NodeIt = Graph->Nodes.CreateIterator(); NodeIt; ++NodeIt)
 	{
 		UK2Node* K2Node = Cast<UK2Node>(*NodeIt);
 		if (K2Node != nullptr)

@@ -10,6 +10,10 @@
 #include "PaperZDAnimBP.h"
 #endif
 
+#if ZD_VERSION_INLINED_CPP_SUPPORT
+#include UE_INLINE_GENERATED_CPP_BY_NAME(PaperZDCharacter)
+#endif
+
 APaperZDCharacter::APaperZDCharacter(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
@@ -42,6 +46,16 @@ void APaperZDCharacter::Serialize(FArchive& Ar)
 {
 	Super::Serialize(Ar);
 	Ar.UsingCustomVersion(FPaperZDCustomVersion::GUID);
+}
+
+void APaperZDCharacter::PostInitializeComponents()
+{
+	Super::PostInitializeComponents();
+
+	//Purposefully added this method.
+	//If we don't override it, whenever you extend this class, the implementation will link to Paper2DCharacter::PostInitializeComponent and the linker will
+	//most likely fail unless the user adds the 'Paper2D' module directly, which is something that we shouldn't require.
+	//Creating this override means that now the child class needs to go through this method implementation instead of directly to the P2D one, and thus the plugin can deal with the linkage.
 }
 
 TSubclassOf<UPaperZDAnimInstance> APaperZDCharacter::GetSequencerAnimInstanceClass() const

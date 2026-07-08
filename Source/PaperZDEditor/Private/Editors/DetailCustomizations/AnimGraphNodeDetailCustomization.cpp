@@ -6,7 +6,8 @@
 #include "DetailCategoryBuilder.h"
 #include "DetailWidgetRow.h"
 #include "ObjectEditorUtils.h"
-#include "Widgets/Input/SCheckBox.h"
+#include "Widgets/Input/SCheckBox.h" 	
+#include "Widgets/Text/STextBlock.h"
 
 #define LOCTEXT_NAMESPACE "PaperZDAnimGraphNodeDetailCustomization"
 
@@ -20,7 +21,7 @@ void FPaperZDAnimGraphNodeBindingExtension::GetOptionalPinData(const IPropertyHa
 	PropertyHandle.GetOuterObjects(Objects);
 
 	FProperty* Property = PropertyHandle.GetProperty();
-	if (Property)
+	if (Property && Objects.Num())
 	{
 		OutAnimGraphNode = Cast<UPaperZDAnimGraphNode_Base>(Objects[0]);
 		if (OutAnimGraphNode != nullptr)
@@ -115,8 +116,6 @@ class SShowAsWidget : public SCompoundWidget
 		{
 			return bValue ? ECheckBoxState::Checked : ECheckBoxState::Unchecked;
 		}
-
-		return ECheckBoxState::Unchecked;
 	}
 
 	void OnCheckStateChanged(ECheckBoxState InCheckBoxState)

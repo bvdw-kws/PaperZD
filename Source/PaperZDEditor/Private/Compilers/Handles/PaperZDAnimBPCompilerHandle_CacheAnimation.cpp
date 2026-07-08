@@ -75,7 +75,7 @@ void FPaperZDAnimBPCompilerHandle_CacheAnimation::CircularReferenceCheck_Travers
 				CircularReferenceCheck_TraverseNode(CacheAnimation, InCompilerAccess, BranchSet);
 				
 				//Now that the recursion has ended, add the accumulated nodes
-				VisitedNodes.Union(BranchSet);
+				VisitedNodes = VisitedNodes.Union(BranchSet);
 			}
 		}
 		else if (UPaperZDAnimGraphNode_StateMachine* MachineNode = Cast<UPaperZDAnimGraphNode_StateMachine>(AnimNode))
@@ -94,7 +94,7 @@ void FPaperZDAnimBPCompilerHandle_CacheAnimation::CircularReferenceCheck_Travers
 					CircularReferenceCheck_TraverseNode(ResultNode, InCompilerAccess, BranchSet);
 
 					//Now that the recursion has ended, add the accumulated nodes
-					VisitedNodes.Union(BranchSet);
+					VisitedNodes = VisitedNodes.Union(BranchSet);
 				}
 			}
 		}

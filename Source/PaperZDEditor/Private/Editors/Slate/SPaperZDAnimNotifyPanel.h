@@ -9,6 +9,9 @@
 #include "Framework/MarqueeRect.h"
 #include "AssetRegistry/AssetData.h"
 
+//Backwards support for slate versions
+#include "Editors/Util/PaperZDSlateSupport.h"
+
 enum class EPaperZDNotifyPasteMode : uint8
 {
 	MousePosition,
@@ -61,7 +64,7 @@ struct FPaperZDNotifyMarqueeOperation
 		return Rect.IsValid() && bActive;
 	}
 
-	void Start(const FVector2D& InStartLocation, FPaperZDNotifyMarqueeOperation::Type InOperationType, TArray<TSharedPtr<SPaperZDAnimNotifyNode>>& InOriginalSelection)
+	void Start(const ZD::Slate::FVector2& InStartLocation, FPaperZDNotifyMarqueeOperation::Type InOperationType, TArray<TSharedPtr<SPaperZDAnimNotifyNode>>& InOriginalSelection)
 	{
 		Rect = FMarqueeRect(InStartLocation);
 		Operation = InOperationType;
@@ -163,7 +166,7 @@ public:
 	void OnPropertyChanged(UObject* ChangedObject, FPropertyChangedEvent& PropertyEvent);
 
 	/* Pans the input view when doing a drag and drop operation. */
-	void PanInputViewRange(int32 ScreenDelta, FVector2D ScreenViewSize);
+	void PanInputViewRange(int32 ScreenDelta, ZD::Slate::FVector2 ScreenViewSize);
 
 	/* Called when the panel forces the view range to change. */
 	void InputViewRangeChanged(float ViewMin, float ViewMax);
@@ -182,7 +185,7 @@ public:
 	void RefreshMarqueeSelectedNodes(const FGeometry& PanelGeo);
 
 	/* Handler for when a notify node drag has been initiated/ */
-	FReply OnNotifyNodesDragStarted(TArray<TSharedPtr<SPaperZDAnimNotifyNode>> NotifyNodes, TSharedRef<SWidget> Decorator, const FVector2D& ScreenCursorPos, const FVector2D& ScreenNodePosition, const bool bDragOnMarker);
+	FReply OnNotifyNodesDragStarted(TArray<TSharedPtr<SPaperZDAnimNotifyNode>> NotifyNodes, TSharedRef<SWidget> Decorator, const ZD::Slate::FVector2& ScreenCursorPos, const ZD::Slate::FVector2& ScreenNodePosition, const bool bDragOnMarker);
 
 	/* Called when the node selection changes, to notify any observer and update the node's tint color. */
 	void OnTrackSelectionChanged();
@@ -223,7 +226,7 @@ private:
 	TWeakPtr<FPaperZDAnimModel> WeakModel;
 
 	/* Pointer to the AnimSequence identified by the AnimModel. */
-	UPaperZDAnimSequence* AnimSequence;
+	TObjectPtr<UPaperZDAnimSequence> AnimSequence;
 
 	//Slate arguments
 	TAttribute<float>											CurrentPosition;

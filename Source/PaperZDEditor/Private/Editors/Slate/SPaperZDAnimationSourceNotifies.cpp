@@ -65,7 +65,6 @@ void SPaperZDAnimationSourceNotifies::Construct(const FArguments& InArgs, UPaper
 			.OnGenerateRow( this, &SPaperZDAnimationSourceNotifies::GenerateNotifyRow )
 			.OnContextMenuOpening( OnContextMenuOpening )
 			.OnSelectionChanged( this, &SPaperZDAnimationSourceNotifies::OnNotifySelectionChanged )
-			.ItemHeight( 22.0f )
 			.OnItemScrolledIntoView( this, &SPaperZDAnimationSourceNotifies::OnItemScrolledIntoView )
 		]
 	];

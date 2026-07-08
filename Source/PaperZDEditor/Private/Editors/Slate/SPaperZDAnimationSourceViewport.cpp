@@ -23,11 +23,6 @@ TSharedRef<FEditorViewportClient> SPaperZDAnimationSourceViewport::MakeEditorVie
 	return EditorViewportClient.ToSharedRef();
 }
 
-TSharedPtr<SWidget> SPaperZDAnimationSourceViewport::MakeViewportToolbar()
-{
-	return SNew(SVerticalBox);
-}
-
 EVisibility SPaperZDAnimationSourceViewport::GetTransformToolbarVisibility() const
 {
 	return EVisibility::Visible;

@@ -7,7 +7,7 @@ void FPaperZDAnimationPlaybackData::SetAnimation(const UPaperZDAnimSequence* Seq
 	WeightedAnimations.Empty(1);
 	FPaperZDWeightedAnimation& AnimWeight = WeightedAnimations.AddDefaulted_GetRef();
 	AnimWeight.AnimSequencePtr = Sequence;
-	AnimWeight.PlaybackTime = PlaybackTime;
+	AnimWeight.PlaybackTime = FMath::Clamp(PlaybackTime, 0.0f, Sequence->GetTotalDuration());
 }
 
 void FPaperZDAnimationPlaybackData::RemoveWeights()

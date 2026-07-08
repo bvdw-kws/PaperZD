@@ -7,6 +7,10 @@
 #include "ScopedTransaction.h"
 #include "Kismet2/BlueprintEditorUtils.h"
 
+#if ZD_VERSION_INLINED_CPP_SUPPORT
+#include UE_INLINE_GENERATED_CPP_BY_NAME(PaperZDAnimGraphNode_LayerAnimations)
+#endif
+
 #define LOCTEXT_NAMESPACE "ZDNodes"
 
 UPaperZDAnimGraphNode_LayerAnimations::UPaperZDAnimGraphNode_LayerAnimations()
@@ -15,7 +19,7 @@ UPaperZDAnimGraphNode_LayerAnimations::UPaperZDAnimGraphNode_LayerAnimations()
 
 FText UPaperZDAnimGraphNode_LayerAnimations::GetNodeTitle(ENodeTitleType::Type TitleType) const
 {
-	return FText::FromString(TEXT("Layer Animations"));
+	return FText::FromString(TEXT("Blend Animations by Layers"));
 }
 
 FLinearColor UPaperZDAnimGraphNode_LayerAnimations::GetNodeTitleColor() const
@@ -34,7 +38,7 @@ void UPaperZDAnimGraphNode_LayerAnimations::ValidateAnimNodeDuringCompilation(co
 	Super::ValidateAnimNodeDuringCompilation(ForAnimBP, MessageLog);
 
 	//We should check that this node isn't being used on an animation source that doesn't support it.
-	if (!ForAnimBP->GetSupportedAnimationSource()->SupportsAnimationLayers())
+	if (!ForAnimBP->GetSupportedAnimationSource()->SupportsBlendLayers())
 	{
 		MessageLog.Warning(TEXT("Animation layers aren't supported by the parent animation source, @@ node will not work."), this);
 	}
@@ -42,7 +46,7 @@ void UPaperZDAnimGraphNode_LayerAnimations::ValidateAnimNodeDuringCompilation(co
 
 bool UPaperZDAnimGraphNode_LayerAnimations::IsCompatibleWithAnimationSource(UPaperZDAnimationSource* InAnimSource) const
 {
-	return InAnimSource->SupportsAnimationLayers();
+	return InAnimSource->SupportsBlendLayers();
 }
 
 void UPaperZDAnimGraphNode_LayerAnimations::ReallocatePinsDuringReconstruction(TArray<UEdGraphPin*>& OldPins)

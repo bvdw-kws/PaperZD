@@ -7,6 +7,7 @@
 #include "Editors/Slate/SPaperZDAnimSequenceEditor.h"
 #include "Editors/Slate/SPaperZDModeSelectorWidget.h"
 #include "Editors/PaperZDAnimationSourceViewportClient.h"
+#include "Editors/Util/PaperZDVersionCompatibility.h"
 #include "WorkflowOrientedApp/ApplicationMode.h"
 #include "WorkflowOrientedApp/WorkflowTabManager.h"
 #include "AnimSequences/Sources/PaperZDAnimationSource.h"
@@ -151,11 +152,17 @@ public:
 
 	virtual void RegisterTabFactories(TSharedPtr<FTabManager> InTabManager) override
 	{
-		TSharedPtr<FPaperZDAnimationSourceEditor> Editor = AnimSourceEditorPtr.Pin();
-		Editor->RegisterTabSpawners(InTabManager.ToSharedRef());
-		Editor->PushTabFactories(TabFactories);
-
-		FApplicationMode::RegisterTabFactories(InTabManager);
+		if (TSharedPtr<FPaperZDAnimationSourceEditor> Editor = AnimSourceEditorPtr.Pin())
+		{
+			TSharedRef<FTabManager> TabManager = InTabManager.ToSharedRef();
+			Editor->RegisterTabSpawners(TabManager);
+			Editor->PushTabFactories(TabFactories);
+#if PAPERZD_UE_5_8_OR_LATER
+			RegisterTabFactoriesWithAppAndManager(Editor.Get(), TabManager);
+#else
+			FApplicationMode::RegisterTabFactories(InTabManager);
+#endif
+		}
 	}
 };
 
@@ -274,8 +281,14 @@ void FPaperZDAnimationSourceEditor::OpenAsset(const FAssetData& AssetData)
 		AnimAssetData = AssetData;
 	
 		//Let every supporting tab know about the change
-		AssetBrowserPtr.Pin()->SelectAsset(AssetData);
-		ViewportClientPtr.Pin()->SetAnimSequence(SelectedAnimAsset.Get());
+		if (AssetBrowserPtr.IsValid())
+		{
+			AssetBrowserPtr.Pin()->SelectAsset(AssetData);
+		}
+		if (ViewportClientPtr.IsValid())
+		{
+			ViewportClientPtr.Pin()->SetAnimSequence(SelectedAnimAsset.Get());
+		}
 
 		//Create a document tab for this object, depending on its type (currently only AnimSequence supported)
 		TSharedRef<SWidget> TabBody = CreateEditorWidgetForAnimAsset(AnimAsset);

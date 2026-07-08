@@ -12,6 +12,10 @@
 #include "Kismet/GameplayStatics.h"
 #include "Logging/MessageLog.h"
 
+#if ZD_VERSION_INLINED_CPP_SUPPORT
+#include UE_INLINE_GENERATED_CPP_BY_NAME(PaperZDAnimInstance)
+#endif
+
 #define LOCTEXT_NAMESPACE "PaperZD"
 
 //Stats declarations
@@ -26,6 +30,7 @@ UPaperZDAnimInstance::UPaperZDAnimInstance()
 	//Setup CDO values
 	bIgnoreTimeDilation = false;
 	bAllowTransitionalStates = true;
+	bSequencerOverride = false;
 }
 
 UWorld* UPaperZDAnimInstance::GetWorld() const
@@ -36,6 +41,22 @@ UWorld* UPaperZDAnimInstance::GetWorld() const
 UPaperZDAnimPlayer* UPaperZDAnimInstance::GetPlayer() const
 {
 	return AnimPlayer;
+}
+
+void UPaperZDAnimInstance::ApplyAnimationSkinToLayer(UPaperZDAnimationSkin* Skin, int32 Layer /* = 0 */)
+{
+	if (AnimPlayer)
+	{
+		AnimPlayer->ApplyAnimationSkinToLayer(Skin, Layer);
+	}
+}
+
+void UPaperZDAnimInstance::RemoveSkinsFromLayer(int32 Layer /* = 0 */)
+{
+	if (AnimPlayer)
+	{
+		AnimPlayer->ApplyAnimationSkinToLayer(nullptr, Layer);
+	}
 }
 
 bool UPaperZDAnimInstance::AllowsTransitionalStates() const
@@ -91,6 +112,7 @@ void UPaperZDAnimInstance::Init(TScriptInterface<IPaperZDAnimInstanceManager> In
 	AnimPlayer = NewObject<UPaperZDAnimPlayer>(this);
 	AnimPlayer->Init(AnimSource);
 	AnimPlayer->RegisterRenderComponent(Manager->GetRenderComponent());
+	AnimPlayer->RegisterLayerLinks(Manager->GetLayerLinkData());
 	Manager->OnSetupAnimPlayer(AnimPlayer);
 
 	//Bind the corresponding delegates
@@ -147,7 +169,7 @@ void UPaperZDAnimInstance::JumpToNode(FName JumpName, FName StateMachineName /* 
 
 void UPaperZDAnimInstance::ProcessAnimations(float DeltaTime)
 {
-	if (RootNode && !bSequencerOverride)
+	if (RootNode)
 	{
 		{
 			SCOPE_CYCLE_COUNTER(STAT_UpdateAnimGraph);
@@ -158,6 +180,9 @@ void UPaperZDAnimInstance::ProcessAnimations(float DeltaTime)
 			//First do a pass and update any animation node
 			FPaperZDAnimationUpdateContext UpdateContext(this, DeltaTime);
 			RootNode->Update(UpdateContext);
+
+			//We now clear the processed animation override data for next tick
+			ProcessedOverrideData.Empty(AnimationOverrideHandles.Num());
 		}
 
 		{
@@ -180,22 +205,43 @@ void UPaperZDAnimInstance::UpdateAnimationOverrides(float DeltaTime)
 		FAnimationOverrideHandle& Handle = AnimationOverrideHandles[i];
 		AnimPlayer->TickPlayback(Handle.AnimSequencePtr.Get(), Handle.PlaybackTime, DeltaTime * Handle.PlayRate, false, this);
 
-		//Check if the override completed
-		if ((Handle.PlayRate > 0.0f && FMath::IsNearlyEqual(Handle.PlaybackTime, Handle.AnimSequencePtr->GetTotalDuration()))
-			||( Handle.PlayRate < 0.0f && FMath::IsNearlyEqual(Handle.PlaybackTime, 0.0f)))
+		//It could happen that after we tick playback of the AnimSequence, the AnimationOverrideHandles array changed somehow,
+		//either by removal of any of the Handles (by stopping an override) or by adding another handle on top (which would change the memory address of the array).
+		//Because of this we need to re-validate the handle before going further.
+		if (AnimationOverrideHandles.IsValidIndex(i))
 		{
-			//If we call the delegate right away it might happen that the user triggers another animation callback on the same slot/group,
-			//the system will then incorrectly assume that a "cancel" should be triggered as the OverrideHandle hasn't been unregistered yet.
-			//Because of this we need to make sure the handle has been removed before we trigger the callback.
-			// 
-			//We thus make a copy of the delegate object before removing the animation override.
-			FZDOnAnimationOverrideEndSignature OnOverrideEnd_Copy = Handle.OnOverrideEnd;
+			//Re-grab the handle to make sure we aren't pointing to stale data.
+			Handle = AnimationOverrideHandles[i];
 
-			//Remove from the array, so the handle gets correctly unregistered
-			AnimationOverrideHandles.RemoveAt(i);
+			//Check if the override completed
+			if ((Handle.PlayRate > 0.0f && Handle.PlaybackTime >= Handle.AnimSequencePtr->GetTotalDuration())
+				|| (Handle.PlayRate < 0.0f && Handle.PlaybackTime <= 0.0f))
+			{
+				//If we call the delegate right away it might happen that the user triggers another animation callback on the same slot/group,
+				//the system will then incorrectly assume that a "cancel" should be triggered as the OverrideHandle hasn't been unregistered yet.
+				//Because of this we need to make sure the handle has been removed before we trigger the callback.
+				// 
+				//We thus make a copy of the delegate object before removing the animation override.
+				FZDOnAnimationOverrideEndSignature OnOverrideEnd_Copy = Handle.OnOverrideEnd;
 
-			//Now call the delegate
-			OnOverrideEnd_Copy.ExecuteIfBound(true);
+				//Remove from the array, so the handle gets correctly unregistered
+				AnimationOverrideHandles.RemoveAt(i);
+
+				//Now call the delegate
+				OnOverrideEnd_Copy.ExecuteIfBound(true);
+			}
+			else
+			{
+				//The override is still valid and we should pass it to the array of processed ones for slots to grab
+				FPaperZDAnimationPlaybackData PlaybackData;
+				PlaybackData.SetAnimation(Handle.AnimSequencePtr.Get(), Handle.PlaybackTime);
+				SetAnimationOverrideDataBySlot(Handle.SlotName, PlaybackData);
+			}
+		}
+		else
+		{
+			//The data we were iterating is stale, it's safer to skip the updates until the next tick
+			break;
 		}
 	}
 }
@@ -214,6 +260,15 @@ void UPaperZDAnimInstance::PrepareForMovieSequence()
 void UPaperZDAnimInstance::RestorePreMovieSequenceState()
 {
 	bSequencerOverride = false;
+}
+
+void UPaperZDAnimInstance::UpdateSequencerPreview()
+{
+	if (bSequencerOverride)
+	{
+		//We do a 'virtual tick', which won't update anything but force a new evaluation and updates of the animation nodes.
+		ProcessAnimations(0.0f);
+	}
 }
 
 bool UPaperZDAnimInstance::PlayAnimationOverride(const UPaperZDAnimSequence* AnimSequence, FName SlotName /* = "DefaultSlot" */, float PlayRate /* = 1.0f */, float StartingPosition /* = 0.0f */, FZDOnAnimationOverrideEndSignature OnOverrideEnd /* = FZDOnAnimationOverrideEndSignature() */)
@@ -244,10 +299,11 @@ bool UPaperZDAnimInstance::PlayAnimationOverride(const UPaperZDAnimSequence* Ani
 		}
 
 		//Initialize the handle
+		const float StartTime = PlayRate > 0.0f ? StartingPosition : AnimSequence->GetTotalDuration() - StartingPosition;
 		pHandle->AnimSequencePtr = AnimSequence;
 		pHandle->SlotName = SlotDescriptor.SlotName;
 		pHandle->GroupName = SlotDescriptor.GroupName;
-		pHandle->PlaybackTime = FMath::Clamp(StartingPosition, 0.0f, AnimSequence->GetTotalDuration());
+		pHandle->PlaybackTime = FMath::Clamp(StartTime, 0.0f, AnimSequence->GetTotalDuration());
 		pHandle->PlayRate = PlayRate;
 		pHandle->OnOverrideEnd = OnOverrideEnd;
 
@@ -266,16 +322,31 @@ void UPaperZDAnimInstance::K2_PlayAnimationOverride(const UPaperZDAnimSequence* 
 	}
 }
 
-bool UPaperZDAnimInstance::GetAnimationOverrideDataBySlot(FName Slot, TWeakObjectPtr<const UPaperZDAnimSequence>& AnimSequencePtr, float& PlaybackTime) const
+bool UPaperZDAnimInstance::GetAnimationOverrideDataBySlot(FName SlotName, FPaperZDAnimationPlaybackData& OutPlaybackData) const
 {
-	const FAnimationOverrideHandle* pHandle = AnimationOverrideHandles.FindByPredicate([Slot](const FAnimationOverrideHandle& Handle) -> bool { return Handle.SlotName == Slot; });
+	const FProcessedAnimationOverrideData* pHandle = ProcessedOverrideData.FindByPredicate([SlotName](const FProcessedAnimationOverrideData& Handle) -> bool { return Handle.SlotName == SlotName; });
 	if (pHandle)
 	{
-		AnimSequencePtr = pHandle->AnimSequencePtr;
-		PlaybackTime = pHandle->PlaybackTime;
+		OutPlaybackData = pHandle->PlaybackData;
 	}
 
 	return pHandle != nullptr;
+}
+
+void UPaperZDAnimInstance::SetAnimationOverrideDataBySlot(FName SlotName, const FPaperZDAnimationPlaybackData& PlaybackData, bool bOverwriteExisting /* = false */)
+{
+	FProcessedAnimationOverrideData* pHandle = ProcessedOverrideData.FindByPredicate([SlotName](const FProcessedAnimationOverrideData& Handle) -> bool { return Handle.SlotName == SlotName; });
+	if (pHandle && bOverwriteExisting)
+	{
+		pHandle->PlaybackData = PlaybackData;
+	}
+	else
+	{
+		FProcessedAnimationOverrideData Data;
+		Data.SlotName = SlotName;
+		Data.PlaybackData = PlaybackData;
+		ProcessedOverrideData.Add(Data);
+	}
 }
 
 void UPaperZDAnimInstance::StopAnimationOverrideByGroup(FName GroupToStop)

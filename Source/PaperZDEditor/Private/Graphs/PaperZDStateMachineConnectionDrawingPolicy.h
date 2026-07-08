@@ -6,6 +6,7 @@
 #include "Layout/ArrangedWidget.h"
 #include "Widgets/SWidget.h"
 #include "ConnectionDrawingPolicy.h"
+#include "Editors/Util/PaperZDSlateSupport.h"
 
 class FSlateWindowElementList;
 class UEdGraph;
@@ -16,9 +17,8 @@ class UEdGraph;
 class FPaperZDStateMachineConnectionDrawingPolicy : public FConnectionDrawingPolicy
 {
 protected:
-	UEdGraph* GraphObj;
-
 	TMap<UEdGraphNode*, int32> NodeWidgetMap;
+
 public:
 	//
 	FPaperZDStateMachineConnectionDrawingPolicy(int32 InBackLayerID, int32 InFrontLayerID, float ZoomFactor, const FSlateRect& InClippingRect, FSlateWindowElementList& InDrawElements, UEdGraph* InGraphObj);
@@ -35,11 +35,11 @@ public:
 		/*out*/ FArrangedWidget*& EndWidgetGeometry
 	) override;
 	virtual void DrawSplineWithArrow(const FGeometry& StartGeom, const FGeometry& EndGeom, const FConnectionParams& Params) override;
-	virtual void DrawSplineWithArrow(const FVector2D& StartPoint, const FVector2D& EndPoint, const FConnectionParams& Params) override;
-	virtual void DrawPreviewConnector(const FGeometry& PinGeometry, const FVector2D& StartPoint, const FVector2D& EndPoint, UEdGraphPin* Pin) override;
-	virtual FVector2D ComputeSplineTangent(const FVector2D& Start, const FVector2D& End) const override;
+	virtual void DrawSplineWithArrow(const ZD::Slate::FVector2& StartPoint, const ZD::Slate::FVector2& EndPoint, const FConnectionParams& Params) override;
+	virtual void DrawPreviewConnector(const FGeometry& PinGeometry, const ZD::Slate::FVector2& StartPoint, const ZD::Slate::FVector2& EndPoint, UEdGraphPin* Pin) override;
+	virtual ZD::Slate::FVector2 ComputeSplineTangent(const ZD::Slate::FVector2& Start, const ZD::Slate::FVector2& End) const override;
 	// End of FConnectionDrawingPolicy interface
 
 protected:
-	void Internal_DrawLineWithArrow(const FVector2D& StartAnchorPoint, const FVector2D& EndAnchorPoint, const FConnectionParams& Params);
+	void Internal_DrawLineWithArrow(const ZD::Slate::FVector2& StartAnchorPoint, const ZD::Slate::FVector2& EndAnchorPoint, const FConnectionParams& Params);
 };

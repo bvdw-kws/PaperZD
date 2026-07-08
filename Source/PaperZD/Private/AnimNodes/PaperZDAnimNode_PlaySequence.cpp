@@ -2,6 +2,11 @@
 
 #include "AnimNodes/PaperZDAnimNode_PlaySequence.h"
 #include "AnimSequences/Players/PaperZDAnimPlayer.h"
+#include "PaperZDAnimInstance.h"
+
+#if ZD_VERSION_INLINED_CPP_SUPPORT
+#include UE_INLINE_GENERATED_CPP_BY_NAME(PaperZDAnimNode_PlaySequence)
+#endif
 
 FPaperZDAnimNode_PlaySequence::FPaperZDAnimNode_PlaySequence()
 	: AnimSequence(nullptr)
@@ -17,7 +22,8 @@ void FPaperZDAnimNode_PlaySequence::OnInitialize(const FPaperZDAnimationInitCont
 	{
 		//Initialize the starting time
 		const float SeqDuration = AnimSequence->GetTotalDuration();
-		PlaybackTime = PlayRate < 0.0f ? SeqDuration : FMath::Min(StartPosition, SeqDuration);
+		const float StartTime = PlayRate > 0.0f ? StartPosition : SeqDuration - StartPosition;
+		PlaybackTime = FMath::Clamp(StartTime, 0.0f, SeqDuration);
 	}
 }
 

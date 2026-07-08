@@ -10,7 +10,6 @@
 
 FPaperZDStateMachineConnectionDrawingPolicy::FPaperZDStateMachineConnectionDrawingPolicy(int32 InBackLayerID, int32 InFrontLayerID, float ZoomFactor, const FSlateRect& InClippingRect, FSlateWindowElementList& InDrawElements, UEdGraph* InGraphObj)
 	: FConnectionDrawingPolicy(InBackLayerID, InFrontLayerID, ZoomFactor, InClippingRect, InDrawElements)
-	, GraphObj(InGraphObj)
 {
 }
 
@@ -102,19 +101,19 @@ void FPaperZDStateMachineConnectionDrawingPolicy::Draw(TMap<TSharedRef<SWidget>,
 	FConnectionDrawingPolicy::Draw(InPinGeometries, ArrangedNodes);
 }
 
-void FPaperZDStateMachineConnectionDrawingPolicy::DrawPreviewConnector(const FGeometry& PinGeometry, const FVector2D& StartPoint, const FVector2D& EndPoint, UEdGraphPin* Pin)
+void FPaperZDStateMachineConnectionDrawingPolicy::DrawPreviewConnector(const FGeometry& PinGeometry, const ZD::Slate::FVector2& StartPoint, const ZD::Slate::FVector2& EndPoint, UEdGraphPin* Pin)
 {
 	FConnectionParams Params;
 	DetermineWiringStyle(Pin, nullptr, /*inout*/ Params);
 
-	const FVector2D SeedPoint = EndPoint;
-	const FVector2D AdjustedStartPoint = FGeometryHelper::FindClosestPointOnGeom(PinGeometry, SeedPoint);
+	const ZD::Slate::FVector2 SeedPoint = EndPoint;
+	const ZD::Slate::FVector2 AdjustedStartPoint = FGeometryHelper::FindClosestPointOnGeom(PinGeometry, SeedPoint);
 
 	DrawSplineWithArrow(AdjustedStartPoint, EndPoint, Params);
 }
 
 
-void FPaperZDStateMachineConnectionDrawingPolicy::DrawSplineWithArrow(const FVector2D& StartAnchorPoint, const FVector2D& EndAnchorPoint, const FConnectionParams& Params)
+void FPaperZDStateMachineConnectionDrawingPolicy::DrawSplineWithArrow(const ZD::Slate::FVector2& StartAnchorPoint, const ZD::Slate::FVector2& EndAnchorPoint, const FConnectionParams& Params)
 {
 	Internal_DrawLineWithArrow(StartAnchorPoint, EndAnchorPoint, Params);
 
@@ -125,25 +124,25 @@ void FPaperZDStateMachineConnectionDrawingPolicy::DrawSplineWithArrow(const FVec
 	}
 }
 
-void FPaperZDStateMachineConnectionDrawingPolicy::Internal_DrawLineWithArrow(const FVector2D& StartAnchorPoint, const FVector2D& EndAnchorPoint, const FConnectionParams& Params)
+void FPaperZDStateMachineConnectionDrawingPolicy::Internal_DrawLineWithArrow(const ZD::Slate::FVector2& StartAnchorPoint, const ZD::Slate::FVector2& EndAnchorPoint, const FConnectionParams& Params)
 {
 	const float LineSeparationAmount = 4.5f;
 
-	const FVector2D DeltaPos = EndAnchorPoint - StartAnchorPoint;
-	const FVector2D UnitDelta = DeltaPos.GetSafeNormal();
-	const FVector2D Normal = FVector2D(DeltaPos.Y, -DeltaPos.X).GetSafeNormal();
+	const ZD::Slate::FVector2 DeltaPos = EndAnchorPoint - StartAnchorPoint;
+	const ZD::Slate::FVector2 UnitDelta = DeltaPos.GetSafeNormal();
+	const ZD::Slate::FVector2 Normal = ZD::Slate::FVector2(DeltaPos.Y, -DeltaPos.X).GetSafeNormal();
 
 	// Come up with the final start/end points
-	const FVector2D DirectionBias = Normal * LineSeparationAmount;
-	const FVector2D LengthBias = ArrowRadius.X * UnitDelta;
-	const FVector2D StartPoint = StartAnchorPoint + DirectionBias + LengthBias;
-	const FVector2D EndPoint = EndAnchorPoint + DirectionBias - LengthBias;
+	const ZD::Slate::FVector2 DirectionBias = Normal * LineSeparationAmount;
+	const ZD::Slate::FVector2 LengthBias = ArrowRadius.X * UnitDelta;
+	const ZD::Slate::FVector2 StartPoint = StartAnchorPoint + DirectionBias + LengthBias;
+	const ZD::Slate::FVector2 EndPoint = EndAnchorPoint + DirectionBias - LengthBias;
 
 	// Draw a line/spline
 	DrawConnection(WireLayerID, StartPoint, EndPoint, Params);
 
 	// Draw the arrow
-	const FVector2D ArrowDrawPos = EndPoint - ArrowRadius;
+	const ZD::Slate::FVector2 ArrowDrawPos = EndPoint - ArrowRadius;
 	const float AngleInRadians = FMath::Atan2(DeltaPos.Y, DeltaPos.X);
 
 	FSlateDrawElement::MakeRotatedBox(
@@ -153,7 +152,7 @@ void FPaperZDStateMachineConnectionDrawingPolicy::Internal_DrawLineWithArrow(con
 		ArrowImage,
 		ESlateDrawEffect::None,
 		AngleInRadians,
-		TOptional<FVector2D>(),
+		TOptional<ZD::Slate::FVector2>(),
 		FSlateDrawElement::RelativeToElement,
 		Params.WireColor
 	);
@@ -162,21 +161,21 @@ void FPaperZDStateMachineConnectionDrawingPolicy::Internal_DrawLineWithArrow(con
 void FPaperZDStateMachineConnectionDrawingPolicy::DrawSplineWithArrow(const FGeometry& StartGeom, const FGeometry& EndGeom, const FConnectionParams& Params)
 {
 	// Get a reasonable seed point (halfway between the boxes)
-	const FVector2D StartCenter = FGeometryHelper::CenterOf(StartGeom);
-	const FVector2D EndCenter = FGeometryHelper::CenterOf(EndGeom);
-	const FVector2D SeedPoint = (StartCenter + EndCenter) * 0.5f;
+	const ZD::Slate::FVector2 StartCenter = FGeometryHelper::CenterOf(StartGeom);
+	const ZD::Slate::FVector2 EndCenter = FGeometryHelper::CenterOf(EndGeom);
+	const ZD::Slate::FVector2 SeedPoint = (StartCenter + EndCenter) * 0.5f;
 
 	// Find the (approximate) closest points between the two boxes
-	const FVector2D StartAnchorPoint = FGeometryHelper::FindClosestPointOnGeom(StartGeom, SeedPoint);
-	const FVector2D EndAnchorPoint = FGeometryHelper::FindClosestPointOnGeom(EndGeom, SeedPoint);
+	const ZD::Slate::FVector2 StartAnchorPoint = FGeometryHelper::FindClosestPointOnGeom(StartGeom, SeedPoint);
+	const ZD::Slate::FVector2 EndAnchorPoint = FGeometryHelper::FindClosestPointOnGeom(EndGeom, SeedPoint);
 
 	DrawSplineWithArrow(StartAnchorPoint, EndAnchorPoint, Params);
 }
 
-FVector2D FPaperZDStateMachineConnectionDrawingPolicy::ComputeSplineTangent(const FVector2D& Start, const FVector2D& End) const
+ZD::Slate::FVector2 FPaperZDStateMachineConnectionDrawingPolicy::ComputeSplineTangent(const ZD::Slate::FVector2& Start, const ZD::Slate::FVector2& End) const
 {
-	const FVector2D Delta = End - Start;
-	const FVector2D NormDelta = Delta.GetSafeNormal();
+	const ZD::Slate::FVector2 Delta = End - Start;
+	const ZD::Slate::FVector2 NormDelta = Delta.GetSafeNormal();
 
 	return NormDelta;
 }

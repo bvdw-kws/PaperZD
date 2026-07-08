@@ -3,6 +3,7 @@
 #include "Editors/AnimTimeline/PaperZDAnimTimeSliderController.h"
 #include "Editors/AnimTimeline/PaperZDAnimModel.h"
 #include "Editors/Util/PaperZDEditorSettings.h"
+#include "Editors/Util/PaperZDVersionCompatibility.h"
 #include "Fonts/SlateFontInfo.h"
 #include "Rendering/DrawElements.h"
 #include "Misc/Paths.h"
@@ -825,7 +826,11 @@ FReply FPaperZDAnimTimeSliderController::OnMouseWheel(SWidget& WidgetOwner, cons
 	return FReply::Unhandled();
 }
 
+#if PAPERZD_UE_5_8_OR_LATER
+FCursorReply FPaperZDAnimTimeSliderController::OnCursorQuery(const SWidget& WidgetOwner, const FGeometry& MyGeometry, const FPointerEvent& CursorEvent) const
+#else
 FCursorReply FPaperZDAnimTimeSliderController::OnCursorQuery(TSharedRef<const SWidget> WidgetOwner, const FGeometry& MyGeometry, const FPointerEvent& CursorEvent) const
+#endif
 {
 	FScrubRangeToScreen RangeToScreen(TimeSliderArgs.ViewRange.Get(), MyGeometry.Size);
 
@@ -982,8 +987,8 @@ TSharedRef<SWidget> FPaperZDAnimTimeSliderController::OpenSetPlaybackRangeMenu(F
 			FText(),
 			FSlateIcon(),
 			FUIAction(
-				FExecuteAction::CreateLambda([=] { SetSelectionRangeStart(FrameNumber); }),
-				FCanExecuteAction::CreateLambda([=] { return SelectionRange.IsEmpty() || FrameNumber < UE::MovieScene::DiscreteExclusiveUpper(SelectionRange); })
+				FExecuteAction::CreateLambda([this, FrameNumber] { SetSelectionRangeStart(FrameNumber); }),
+				FCanExecuteAction::CreateLambda([SelectionRange, FrameNumber] { return SelectionRange.IsEmpty() || FrameNumber < UE::MovieScene::DiscreteExclusiveUpper(SelectionRange); })
 			)
 		);
 
@@ -992,8 +997,8 @@ TSharedRef<SWidget> FPaperZDAnimTimeSliderController::OpenSetPlaybackRangeMenu(F
 			FText(),
 			FSlateIcon(),
 			FUIAction(
-				FExecuteAction::CreateLambda([=] { SetSelectionRangeEnd(FrameNumber); }),
-				FCanExecuteAction::CreateLambda([=] { return SelectionRange.IsEmpty() || FrameNumber >= UE::MovieScene::DiscreteInclusiveLower(SelectionRange); })
+				FExecuteAction::CreateLambda([this, FrameNumber] { SetSelectionRangeEnd(FrameNumber); }),
+				FCanExecuteAction::CreateLambda([SelectionRange, FrameNumber] { return SelectionRange.IsEmpty() || FrameNumber >= UE::MovieScene::DiscreteInclusiveLower(SelectionRange); })
 			)
 		);
 
@@ -1002,8 +1007,8 @@ TSharedRef<SWidget> FPaperZDAnimTimeSliderController::OpenSetPlaybackRangeMenu(F
 			FText(),
 			FSlateIcon(),
 			FUIAction(
-				FExecuteAction::CreateLambda([=] { TimeSliderArgs.OnSelectionRangeChanged.ExecuteIfBound(TRange<FFrameNumber>::Empty()); }),
-				FCanExecuteAction::CreateLambda([=] { return !SelectionRange.IsEmpty(); })
+				FExecuteAction::CreateLambda([this, FrameNumber] { TimeSliderArgs.OnSelectionRangeChanged.ExecuteIfBound(TRange<FFrameNumber>::Empty()); }),
+				FCanExecuteAction::CreateLambda([SelectionRange, FrameNumber] { return !SelectionRange.IsEmpty(); })
 			)
 		);
 	}

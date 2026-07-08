@@ -26,8 +26,9 @@ class UPaperZDAnimBPFactory : public UFactory
 	/* Picked window Ptr */
 	TSharedPtr<SWindow> PickerWindow;
 
+public:
 	/* Animation source in which to base the new blueprint. */
-	class UPaperZDAnimationSource* SupportedAnimationSource;
+	TObjectPtr<class UPaperZDAnimationSource> SupportedAnimationSource;
 
 public:
 	UPaperZDAnimBPFactory(const FObjectInitializer& ObjectInitializer);

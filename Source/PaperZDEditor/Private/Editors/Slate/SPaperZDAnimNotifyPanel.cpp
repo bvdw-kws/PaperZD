@@ -11,22 +11,15 @@
 #include "UnrealExporter.h"
 #include "Exporters/Exporter.h"
 #include "Factories.h"
-
-
 #include "PaperZDEditor.h"
-#include "Widgets/Layout/SExpandableArea.h"
 #include "SScrubWidget.h"
 #include "SScrubControlPanel.h"
-#include "SPaperZDConfirmDialog.h"
 #include "ScopedTransaction.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Fonts/FontMeasure.h"
 #include "Editor.h"
-
 #include "ClassViewerFilter.h"
 #include "ClassViewerModule.h"
-
-
 #include "Framework/Application/SlateApplication.h"
 #include "Framework/MultiBox/MultiBoxBuilder.h"
 #include "Framework/Commands/UICommandList.h"
@@ -34,17 +27,17 @@
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Input/STextEntryPopup.h"
-#include "Widgets/Input/SButton.h"
-#include "Widgets/Layout/SScrollBar.h"
 #include "Widgets/Input/SNumericEntryBox.h"
-
-#include "Animation/AnimTypes.h"
 #include "AnimSequences/PaperZDAnimSequence.h"
 #include "Notifies/PaperZDAnimNotify.h"
 #include "Notifies/PaperZDAnimNotifyCustom.h"
 #include "Notifies/PaperZDAnimNotifyState.h"
-
 #include "Kismet2/BlueprintEditorUtils.h"
+#include "Util/PaperZDVersionCompatibility.h"
+
+#if PAPERZD_UE_5_7_OR_LATER
+#include "Misc/StringOutputDevice.h"
+#endif
 
 #define LOCTEXT_NAMESPACE "PaperZDAnimNotifyPanel"
 
@@ -54,23 +47,21 @@ const float NotificationTrackHeight = 20.0f;
 // AnimNotify Drawing
 const float NotifyHeightOffset = 0.f;
 const float NotifyHeight = FPaperZDAnimTimelineTrack_NotifiesPanel::NotificationTrackHeight;
-const FVector2D ScrubHandleSize(12.0f, 12.0f);
-const FVector2D AlignmentMarkerSize(10.f, 20.f);
-const FVector2D TextBorderSize(1.f, 1.f);
+const ZD::Slate::FVector2 ScrubHandleSize(12.0f, 12.0f);
+const ZD::Slate::FVector2 AlignmentMarkerSize(10.f, 20.f);
+const ZD::Slate::FVector2 TextBorderSize(1.f, 1.f);
 const float ScrubHandleHitBuffer = 3.0f;
 
-
 class SPaperZDAnimNotifyNode;
-
-DECLARE_DELEGATE_RetVal_FourParams(FReply, FOnNotifyNodeDragStarted, TSharedRef<SPaperZDAnimNotifyNode>, const FPointerEvent&, const FVector2D&, const bool)
-DECLARE_DELEGATE_RetVal_FiveParams(FReply, FOnNotifyNodesDragStarted, TArray<TSharedPtr<SPaperZDAnimNotifyNode>>, TSharedRef<SWidget>, const FVector2D&, const FVector2D&, const bool)
+DECLARE_DELEGATE_RetVal_FourParams(FReply, FOnNotifyNodeDragStarted, TSharedRef<SPaperZDAnimNotifyNode>, const FPointerEvent&, const ZD::Slate::FVector2&, const bool)
+DECLARE_DELEGATE_RetVal_FiveParams(FReply, FOnNotifyNodesDragStarted, TArray<TSharedPtr<SPaperZDAnimNotifyNode>>, TSharedRef<SWidget>, const ZD::Slate::FVector2&, const ZD::Slate::FVector2&, const bool)
 DECLARE_DELEGATE_RetVal(float, FOnGetDraggedNodePos)
 
 DECLARE_DELEGATE(FOnUpdatePanel)
 DECLARE_DELEGATE(FOnDeselectAllNotifies)
 DECLARE_DELEGATE_RetVal(TArray<UPaperZDAnimNotify_Base*>, FOnGetAllSelectedNotifyObjects)
 DECLARE_DELEGATE(FOnDeleteSelectedNotifies)
-DECLARE_DELEGATE_TwoParams(FPanTrackRequest, int32, FVector2D)
+DECLARE_DELEGATE_TwoParams(FPanTrackRequest, int32, ZD::Slate::FVector2)
 DECLARE_DELEGATE_FourParams(FPasteNodes, SPaperZDAnimNotifyTrack*, float, EPaperZDNotifyPasteMode, EPaperZDNotifyPasteMultipleMode)
 
 enum EHitPosition {
@@ -237,19 +228,19 @@ class SPaperZDAnimNotifyNode : public SLeafWidget
 	// End of SWidget interface
 
  	/* Extra hit test to decide whether or not the duration handles were hit on a state node. */
- 	ENotifyStateHandleHit::Type DurationHandleHitTest(const FVector2D& CursorScreenPosition) const;
+ 	ENotifyStateHandleHit::Type DurationHandleHitTest(const ZD::Slate::FVector2& CursorScreenPosition) const;
 
 	/* Cancels any drag operation. */
 	void DropCancelled();
 
 	/* Detects any overflow on the anim notify track and requests a track pan */
-	float HandleOverflowPan(const FVector2D& ScreenCursorPos, float TrackScreenSpaceXPosition, float TrackScreenSpaceMin, float TrackScreenSpaceMax);
+	float HandleOverflowPan(const ZD::Slate::FVector2& ScreenCursorPos, float TrackScreenSpaceXPosition, float TrackScreenSpaceMin, float TrackScreenSpaceMax);
 
 	/* Finds a snap position if possible for the provided scrub handle, if it is not possible, returns -1.0f */
 	float GetScrubHandleSnapPosition(float NotifyInputX, ENotifyStateHandleHit::Type HandleToCheck);
 
 	/* Checks if the given mouse position hit this node. */
-	bool HitTest(const FGeometry& AllottedGeometry, FVector2D MouseLocalPose) const;
+	bool HitTest(const FGeometry& AllottedGeometry, ZD::Slate::FVector2 MouseLocalPose) const;
 
 	/* True if all the data of the node is valid, otherwise it contains stale data that shouldn't be accessed directly. */
 	bool IsValid() const { return Notify.IsValid(); }
@@ -258,7 +249,7 @@ class SPaperZDAnimNotifyNode : public SLeafWidget
 	UPaperZDAnimNotify_Base* GetNotifyObject() const { return Notify.Get(); }
 
 	/** Sets the position the mouse was at when this node was last hit */
-	void SetLastMouseDownPosition(const FVector2D& CursorPosition) { MouseDownLastPosition = CursorPosition;}
+	void SetLastMouseDownPosition(const ZD::Slate::FVector2& CursorPosition) { MouseDownLastPosition = CursorPosition;}
 
 	/* Draws the handles that are used to move the notify itself or its duration. */
  	void DrawScrubHandle(float ScrubHandleCentre, FSlateWindowElementList& OutDrawElements, int32 ScrubHandleID, const FGeometry& AllottedGeometry, const FSlateRect& MyClippingRect, FLinearColor NodeColour) const;
@@ -267,7 +258,7 @@ class SPaperZDAnimNotifyNode : public SLeafWidget
 	void UpdateSizeAndPosition(const FGeometry& AllottedGeometry);
 
 	/* Returns the size of this widget. */
- 	const FVector2D& GetSize() const { return Size; }
+ 	const ZD::Slate::FVector2& GetSize() const { return Size; }
 
 	/** Returns the size of this notify duration in screen space */
 	float GetDurationSize() const { return NotifyDurationSizeX; }
@@ -291,13 +282,13 @@ class SPaperZDAnimNotifyNode : public SLeafWidget
 	FText GetNodeTooltip() const;
 
 	/* Obtain the position of this node in the parent widget. */
- 	const FVector2D& GetPosition() const { return Position; }
+ 	const ZD::Slate::FVector2& GetPosition() const { return Position; }
 
 	/* Returns the track currently associated with this node. */
 	int32 GetTrackIndex() const { return TrackIndex; }
 
 	/* Return the screen position of this node. */
-	const FVector2D& GetScreenPosition() const { return ScreenPosition; }
+	const ZD::Slate::FVector2& GetScreenPosition() const { return ScreenPosition; }
 	
 	/* Left padding of the widget. */
 	float GetWidgetPaddingLeft() const	{ return GetPosition().X; }
@@ -309,10 +300,10 @@ class SPaperZDAnimNotifyNode : public SLeafWidget
 	const float GetLastSnappedTime() const	{ return LastSnappedTime; }
 
 	/* Position of the notify in the widget. */
-	FVector2D GetNotifyPosition() const { return FVector2D(NotifyTimePositionX, NotifyHeightOffset); }
+	ZD::Slate::FVector2 GetNotifyPosition() const { return ZD::Slate::FVector2(NotifyTimePositionX, NotifyHeightOffset); }
 
 	/* Offset from the widget start to the notify position. */
-	FVector2D GetNotifyPositionOffset() const { return GetNotifyPosition() - GetPosition(); }
+	ZD::Slate::FVector2 GetNotifyPositionOffset() const { return GetNotifyPosition() - GetPosition(); }
 
 	/* Removes the cached value used for snap time. */
 	void ClearLastSnappedTime()
@@ -337,14 +328,14 @@ private:
 	/* Sequence that the node belongs to. */
 	UPaperZDAnimSequence* AnimSequence;
 
-	FVector2D CachedAllotedGeometrySize;
-	FVector2D Position;
-	FVector2D Size;
+	ZD::Slate::FVector2 CachedAllotedGeometrySize;
+	ZD::Slate::FVector2 Position;
+	ZD::Slate::FVector2 Size;
 	float NotifyTimePositionX;
 	float NotifyDurationSizeX;
 	float NotifyScrubHandleCentre;
-	FVector2D ScreenPosition;
-	FVector2D MouseDownLastPosition;
+	ZD::Slate::FVector2 ScreenPosition;
+	ZD::Slate::FVector2 MouseDownLastPosition;
 	int32 TrackIndex;
 	float LastSnappedTime;
 
@@ -361,7 +352,7 @@ private:
 	TSharedPtr<SOverlay> EndMarkerNodeOverlay;
 
 	FSlateFontInfo Font;
-	FVector2D TextSize;
+	ZD::Slate::FVector2 TextSize;
 	float LabelWidth;
 
 	//Slate Events
@@ -423,10 +414,10 @@ public:
 	FTrackScaleInfo GetCachedScaleInfo() const { return FTrackScaleInfo(ViewInputMin.Get(), ViewInputMax.Get(), 0.f, 0.f, CachedGeometry.GetLocalSize()); }
 
 	/* Called when a notify node starts being dragged*/
-	FReply OnNotifyNodeDragStarted(TSharedRef<SPaperZDAnimNotifyNode> NotifyNode, const FPointerEvent& MouseEvent, const FVector2D& ScreenNodePosition, const bool bDragOnMarker, int32 NotifyIndex);
+	FReply OnNotifyNodeDragStarted(TSharedRef<SPaperZDAnimNotifyNode> NotifyNode, const FPointerEvent& MouseEvent, const ZD::Slate::FVector2& ScreenNodePosition, const bool bDragOnMarker, int32 NotifyIndex);
 
 	/* Obtain the index of the notify that was hit by the cursor, if any. */
-	int32 GetHitNotifyNode(const FGeometry& MyGeometry, const FVector2D& CursorPosition);
+	int32 GetHitNotifyNode(const FGeometry& MyGeometry, const ZD::Slate::FVector2& CursorPosition);
 
 	// Adds our current selection to the provided array
 	void AppendSelectionToArray(TArray<UPaperZDAnimNotify_Base*>& Selection) const;
@@ -493,7 +484,7 @@ public:
 	}
 
  	/* Translate the given position on the track to time. */
- 	float CalculateTime(const FGeometry& MyGeometry, FVector2D Position, bool bInputIsAbsolute = true);
+ 	float CalculateTime(const FGeometry& MyGeometry, ZD::Slate::FVector2 Position, bool bInputIsAbsolute = true);
 
 	/* Obtain all the selected notify objects. */
 	TArray<UPaperZDAnimNotify_Base*> GetAllSelectedNotifyObjects()
@@ -705,7 +696,7 @@ public:
 		const FGeometry& TrackGeom = SelectionPositionClampInfo->NotifyTrack->GetCachedGeometry();
 		const FTrackScaleInfo& TrackScaleInfo = SelectionPositionClampInfo->NotifyTrack->GetCachedScaleInfo();
 
-		FVector2D SelectionBeginPosition = TrackGeom.LocalToAbsolute(TrackGeom.AbsoluteToLocal(NodeGroupPosition) + SelectedNodes[0]->GetNotifyPositionOffset());
+		ZD::Slate::FVector2 SelectionBeginPosition = TrackGeom.LocalToAbsolute(TrackGeom.AbsoluteToLocal(NodeGroupPosition) + SelectedNodes[0]->GetNotifyPositionOffset());
 	
 		float LocalTrackMin = TrackScaleInfo.InputToLocalX(0.0f);
 		float LocalTrackMax = TrackScaleInfo.InputToLocalX(Sequence->GetTotalDuration());
@@ -726,7 +717,7 @@ public:
 			SelectionBeginLocalPositionX = ClampedEnd - NodeGroupSize.X;
 		}
 
-		SelectionBeginPosition.X = TrackGeom.LocalToAbsolute(FVector2D(SelectionBeginLocalPositionX, 0.0f)).X;
+		SelectionBeginPosition.X = TrackGeom.LocalToAbsolute(ZD::Slate::FVector2(SelectionBeginLocalPositionX, 0.0f)).X;
 
 		// Handle node snaps
 		bool bSnapped = false;
@@ -739,11 +730,11 @@ public:
 
 			const FTrackClampInfo& NodeClamp = GetTrackClampInfo(CurrentNode->GetScreenPosition());
 
-			FVector2D EventPosition = SelectionBeginPosition + FVector2D(TrackScaleInfo.PixelsPerInput * NodeTimeOffsets[NodeIdx], 0.0f);
+			ZD::Slate::FVector2 EventPosition = SelectionBeginPosition + ZD::Slate::FVector2(TrackScaleInfo.PixelsPerInput * NodeTimeOffsets[NodeIdx], 0.0f);
 
 			// Look for a snap on the first scrub handle
-			FVector2D TrackNodePos = TrackGeom.AbsoluteToLocal(EventPosition);
-			const FVector2D OriginalNodePosition = TrackNodePos;
+			ZD::Slate::FVector2 TrackNodePos = TrackGeom.AbsoluteToLocal(EventPosition);
+			const ZD::Slate::FVector2 OriginalNodePosition = TrackNodePos;
 			float SequenceEnd = TrackScaleInfo.InputToLocalX(Sequence->GetTotalDuration());
 
 			// Always clamp the Y to the current track
@@ -767,7 +758,7 @@ public:
 			// If we didn't snap the beginning of the node, attempt to snap the end
 			if (!bSnapped)
 			{
-				FVector2D TrackNodeEndPos = TrackNodePos + CurrentNode->GetDurationSize();
+				ZD::Slate::FVector2 TrackNodeEndPos = TrackNodePos + CurrentNode->GetDurationSize();
 				SnapX = GetSnapPosition(*SelectionPositionClampInfo, TrackNodeEndPos.X, bSnapped);
 
 				// Only attempt to snap if the node will fit on the track
@@ -786,7 +777,7 @@ public:
 
 		SelectionBeginPosition.X += SnapMovement;
 
-		CurrentDragXPosition = TrackGeom.AbsoluteToLocal(FVector2D(SelectionBeginPosition.X,0.0f)).X;
+		CurrentDragXPosition = TrackGeom.AbsoluteToLocal(ZD::Slate::FVector2(SelectionBeginPosition.X,0.0f)).X;
 
 		CursorDecoratorWindow->MoveWindowTo(TrackGeom.LocalToAbsolute(TrackGeom.AbsoluteToLocal(SelectionBeginPosition) - SelectedNodes[0]->GetNotifyPositionOffset()));
 		NodeGroupPosition = SelectionBeginPosition;
@@ -798,12 +789,12 @@ public:
 		if(LocalMouseXPos < LocalViewportMin && LocalViewportMin > LocalTrackMin - 10.0f)
 		{
 			float ScreenDelta = FMath::Max(LocalMouseXPos - LocalViewportMin, -10.0f);
-			RequestTrackPan.Execute(ScreenDelta, FVector2D(LocalTrackWidth, 1.f));
+			RequestTrackPan.Execute(ScreenDelta, ZD::Slate::FVector2(LocalTrackWidth, 1.f));
 		}
 		else if(LocalMouseXPos > LocalViewportMax && LocalViewportMax < LocalTrackMax + 10.0f)
 		{
 			float ScreenDelta =  FMath::Max(LocalMouseXPos - LocalViewportMax, 10.0f);
-			RequestTrackPan.Execute(ScreenDelta, FVector2D(LocalTrackWidth, 1.f));
+			RequestTrackPan.Execute(ScreenDelta, ZD::Slate::FVector2(LocalTrackWidth, 1.f));
 		}
 	}
 
@@ -841,7 +832,7 @@ public:
 		return SnapPosition;
 	}
 
-	FTrackClampInfo& GetTrackClampInfo(const FVector2D NodePos)
+	FTrackClampInfo& GetTrackClampInfo(const ZD::Slate::FVector2 NodePos)
 	{
 		int32 ClampInfoIndex = 0;
 		int32 SmallestNodeTrackDist = FMath::Abs(ClampInfos[0].TrackSnapTestPos - NodePos.Y);
@@ -858,7 +849,7 @@ public:
 	}
 
 	class UPaperZDAnimSequence*					Sequence;				// The owning anim sequence
-	FVector2D									DragOffset;				// Offset from the mouse to place the decorator
+	ZD::Slate::FVector2									DragOffset;				// Offset from the mouse to place the decorator
 	TArray<FTrackClampInfo>						ClampInfos;				// Clamping information for all of the available tracks
 	float&										CurrentDragXPosition;	// Current X position of the drag operation
 	FPanTrackRequest							RequestTrackPan;		// Delegate to request a pan along the edges of a zoomed track
@@ -868,8 +859,8 @@ public:
 	TArray<TSharedPtr<SPaperZDAnimNotifyNode>>	SelectedNodes;			// The nodes that are in the current selection
 	TArray<float>								NodeTimeOffsets;		// Time offsets from the beginning of the selection to the nodes.
 	TArray<float>								NodeXOffsets;			// Offsets in X from the widget position to the scrub handle for each node.
-	FVector2D									NodeGroupPosition;		// Position of the beginning of the selection
-	FVector2D									NodeGroupSize;			// Size of the entire selection
+	ZD::Slate::FVector2									NodeGroupPosition;		// Position of the beginning of the selection
+	ZD::Slate::FVector2									NodeGroupSize;			// Size of the entire selection
 	TSharedPtr<SWidget>							Decorator;				// The widget to display when dragging
 	float										SelectionTimeLength;	// Length of time that the selection covers
 	int32										TrackSpan;				// Number of tracks that the selection spans
@@ -881,9 +872,9 @@ public:
 		TSharedPtr<SWidget>									Decorator, 
 		const TArray<TSharedPtr<SPaperZDAnimNotifyTrack>>&	NotifyTracks, 
 		class UPaperZDAnimSequence*							InSequence, 
-		const FVector2D&									CursorPosition, 
-		const FVector2D&									SelectionScreenPosition, 
-		const FVector2D&									SelectionSize, 
+		const ZD::Slate::FVector2&									CursorPosition, 
+		const ZD::Slate::FVector2&									SelectionScreenPosition, 
+		const ZD::Slate::FVector2&									SelectionSize, 
 		float&												CurrentDragXPosition, 
 		FPanTrackRequest&									RequestTrackPanDelegate, 
 		FOnSnapPosition&									OnSnapPosition,
@@ -1012,7 +1003,7 @@ bool SPaperZDAnimNotifyNode::SupportsKeyboardFocus() const
 
 FReply SPaperZDAnimNotifyNode::OnDragDetected(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
 {
-	FVector2D ScreenNodePosition = MyGeometry.GetAbsolutePosition();
+	ZD::Slate::FVector2 ScreenNodePosition = MyGeometry.GetAbsolutePosition();
 
 	// Whether the drag has hit a duration marker
 	bool bDragOnMarker = false;
@@ -1082,8 +1073,8 @@ FReply SPaperZDAnimNotifyNode::OnMouseMove(const FGeometry& MyGeometry, const FP
 
 	float XPositionInTrack = MyGeometry.AbsolutePosition.X - CachedTrackGeometry.AbsolutePosition.X;
 	float TrackScreenSpaceXPosition = MyGeometry.AbsolutePosition.X - XPositionInTrack;
-	float TrackScreenSpaceOrigin = CachedTrackGeometry.LocalToAbsolute(FVector2D(ScaleInfo.InputToLocalX(0.0f), 0.0f)).X;
-	float TrackScreenSpaceLimit = CachedTrackGeometry.LocalToAbsolute(FVector2D(ScaleInfo.InputToLocalX(AnimSequence->GetTotalDuration()), 0.0f)).X;
+	float TrackScreenSpaceOrigin = CachedTrackGeometry.LocalToAbsolute(ZD::Slate::FVector2(ScaleInfo.InputToLocalX(0.0f), 0.0f)).X;
+	float TrackScreenSpaceLimit = CachedTrackGeometry.LocalToAbsolute(ZD::Slate::FVector2(ScaleInfo.InputToLocalX(AnimSequence->GetTotalDuration()), 0.0f)).X;
 
 	//Minimum duration we will be clamping at, defined at the state object
 	const float MinimumStateDuration = UPaperZDAnimNotifyState::MinimumStateDuration;
@@ -1218,7 +1209,7 @@ void SPaperZDAnimNotifyNode::SetDuration(float InDuration)
 	}
 }
 
-ENotifyStateHandleHit::Type SPaperZDAnimNotifyNode::DurationHandleHitTest(const FVector2D& CursorTrackPosition) const
+ENotifyStateHandleHit::Type SPaperZDAnimNotifyNode::DurationHandleHitTest(const ZD::Slate::FVector2& CursorTrackPosition) const
 {
 	ENotifyStateHandleHit::Type MarkerHit = ENotifyStateHandleHit::None;
 
@@ -1229,10 +1220,10 @@ ENotifyStateHandleHit::Type SPaperZDAnimNotifyNode::DurationHandleHitTest(const 
 		float ScrubHandleHalfWidth = ScrubHandleSize.X / 2.0f;
 
 		// Position and size of the notify node including the scrub handles
-		FVector2D NotifyNodePosition(NotifyScrubHandleCentre - ScrubHandleHalfWidth, 0.0f);
-		FVector2D NotifyNodeSize(NotifyDurationSizeX + ScrubHandleHalfWidth * 2.0f, NotifyHeight);
+		ZD::Slate::FVector2 NotifyNodePosition(NotifyScrubHandleCentre - ScrubHandleHalfWidth, 0.0f);
+		ZD::Slate::FVector2 NotifyNodeSize(NotifyDurationSizeX + ScrubHandleHalfWidth * 2.0f, NotifyHeight);
 
-		FVector2D MouseRelativePosition(CursorTrackPosition - GetPosition());
+		ZD::Slate::FVector2 MouseRelativePosition(CursorTrackPosition - GetPosition());
 
 		if (MouseRelativePosition.ComponentwiseAllGreaterThan(NotifyNodePosition) &&
 			MouseRelativePosition.ComponentwiseAllLessThan(NotifyNodePosition + NotifyNodeSize))
@@ -1259,7 +1250,7 @@ void SPaperZDAnimNotifyNode::DropCancelled()
 	bBeingDragged = false;
 }
 
-float SPaperZDAnimNotifyNode::HandleOverflowPan(const FVector2D& ScreenCursorPos, float TrackScreenSpaceXPosition, float TrackScreenSpaceMin, float TrackScreenSpaceMax)
+float SPaperZDAnimNotifyNode::HandleOverflowPan(const ZD::Slate::FVector2& ScreenCursorPos, float TrackScreenSpaceXPosition, float TrackScreenSpaceMin, float TrackScreenSpaceMax)
 {
 	float Overflow = 0.0f;
 
@@ -1312,7 +1303,7 @@ void SPaperZDAnimNotifyNode::UpdateSizeAndPosition(const FGeometry& AllottedGeom
 
 	//No branching points 
 // 	bool bDrawBranchingPoint = NodeObjectInterface->IsBranchingPoint();
-// 	BranchingPointIconSize = FVector2D(TextSize.Y, TextSize.Y);
+// 	BranchingPointIconSize = ZD::Slate::FVector2(TextSize.Y, TextSize.Y);
 // 	if (bDrawBranchingPoint)
 // 	{
 // 		LabelWidth += BranchingPointIconSize.X + TextBorderSize.X * 2.f;
@@ -1328,12 +1319,12 @@ void SPaperZDAnimNotifyNode::UpdateSizeAndPosition(const FGeometry& AllottedGeom
 
 	// Calculate widget width/position based on where we are drawing the tool tip
 	Position.X = bDrawTooltipToRight ? (NotifyTimePositionX - (NotifyHandleBoxWidth / 2.f)) : (NotifyTimePositionX - LabelWidth);
-	Size = bDrawTooltipToRight ? FVector2D((NotifyDurationSizeX > 0.0f ? NotifyDurationSizeX : FMath::Max(LabelWidth, NotifyDurationSizeX)), NotifyHeight) : FVector2D((LabelWidth + NotifyDurationSizeX), NotifyHeight);
+	Size = bDrawTooltipToRight ? ZD::Slate::FVector2((NotifyDurationSizeX > 0.0f ? NotifyDurationSizeX : FMath::Max(LabelWidth, NotifyDurationSizeX)), NotifyHeight) : ZD::Slate::FVector2((LabelWidth + NotifyDurationSizeX), NotifyHeight);
 	Size.X += NotifyHandleBoxWidth;
 
 	if (EndMarkerNodeOverlay.IsValid())
 	{
-		FVector2D OverlaySize = EndMarkerNodeOverlay->GetDesiredSize();
+		ZD::Slate::FVector2 OverlaySize = EndMarkerNodeOverlay->GetDesiredSize();
 		Size.X += OverlaySize.X;
 	}
 
@@ -1346,7 +1337,7 @@ FCursorReply SPaperZDAnimNotifyNode::OnCursorQuery(const FGeometry& MyGeometry, 
 	// Show resize cursor if the cursor is hovering over either of the scrub handles of a notify state node
 	if (IsHovered() && GetDurationSize() > 0.0f)
 	{
-		FVector2D RelMouseLocation = MyGeometry.AbsoluteToLocal(CursorEvent.GetScreenSpacePosition());
+		ZD::Slate::FVector2 RelMouseLocation = MyGeometry.AbsoluteToLocal(CursorEvent.GetScreenSpacePosition());
 
 		const float HandleHalfWidth = ScrubHandleSize.X / 2.0f;
 		const float DistFromFirstHandle = FMath::Abs(RelMouseLocation.X - NotifyScrubHandleCentre);
@@ -1362,13 +1353,13 @@ FCursorReply SPaperZDAnimNotifyNode::OnCursorQuery(const FGeometry& MyGeometry, 
 
 FVector2D SPaperZDAnimNotifyNode::ComputeDesiredSize(float) const
 {
-	return GetSize();
+	return FVector2D(GetSize().X, GetSize().Y);
 }
 
-bool SPaperZDAnimNotifyNode::HitTest(const FGeometry& AllottedGeometry, FVector2D MouseLocalPose) const
+bool SPaperZDAnimNotifyNode::HitTest(const FGeometry& AllottedGeometry, ZD::Slate::FVector2 MouseLocalPose) const
 {
-	FVector2D LocPosition = GetPosition();
-	FVector2D LocSize = GetSize();
+	ZD::Slate::FVector2 LocPosition = GetPosition();
+	ZD::Slate::FVector2 LocSize = GetSize();
 
 	return MouseLocalPose.ComponentwiseAllGreaterOrEqual(LocPosition) && MouseLocalPose.ComponentwiseAllLessOrEqual(LocPosition + LocSize);
 }
@@ -1389,8 +1380,8 @@ int32 SPaperZDAnimNotifyNode::OnPaint(const FPaintArgs& Args, const FGeometry& A
 	// Paint marker node if we have one
 	if (EndMarkerNodeOverlay.IsValid())
 	{
-		FVector2D MarkerSize = EndMarkerNodeOverlay->GetDesiredSize();
-		FVector2D MarkerOffset(NotifyDurationSizeX + MarkerSize.X * 0.5f + 5.0f, (NotifyHeight - MarkerSize.Y) * 0.5f);
+		ZD::Slate::FVector2 MarkerSize = EndMarkerNodeOverlay->GetDesiredSize();
+		ZD::Slate::FVector2 MarkerOffset(NotifyDurationSizeX + MarkerSize.X * 0.5f + 5.0f, (NotifyHeight - MarkerSize.Y) * 0.5f);
 		EndMarkerNodeOverlay->Paint(Args.WithNewParent(this), AllottedGeometry.MakeChild(MarkerSize, FSlateLayoutTransform(MarkerOffset)), MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled);
 	}
 
@@ -1405,8 +1396,8 @@ int32 SPaperZDAnimNotifyNode::OnPaint(const FPaintArgs& Args, const FGeometry& A
 	// Show duration of AnimNotifyState
 	if (NotifyDurationSizeX > 0.f)
 	{
-		FVector2D DurationBoxSize = FVector2D(NotifyDurationSizeX, TextSize.Y + TextBorderSize.Y * 2.f);
-		FVector2D DurationBoxPosition = FVector2D(NotifyScrubHandleCentre, (NotifyHeight - TextSize.Y) * 0.5f);
+		ZD::Slate::FVector2 DurationBoxSize = ZD::Slate::FVector2(NotifyDurationSizeX, TextSize.Y + TextBorderSize.Y * 2.f);
+		ZD::Slate::FVector2 DurationBoxPosition = ZD::Slate::FVector2(NotifyScrubHandleCentre, (NotifyHeight - TextSize.Y) * 0.5f);
 		FSlateDrawElement::MakeBox(
 			OutDrawElements,
 			LayerId,
@@ -1419,10 +1410,10 @@ int32 SPaperZDAnimNotifyNode::OnPaint(const FPaintArgs& Args, const FGeometry& A
 	}
 
 	// Background
-	FVector2D LabelSize = TextSize + TextBorderSize * 2.f;
+	ZD::Slate::FVector2 LabelSize = TextSize + TextBorderSize * 2.f;
 	LabelSize.X += HalfScrubHandleWidth;
 
-	FVector2D LabelPosition(bDrawTooltipToRight ? NotifyScrubHandleCentre : NotifyScrubHandleCentre - LabelSize.X, (NotifyHeight - TextSize.Y) * 0.5f);
+	ZD::Slate::FVector2 LabelPosition(bDrawTooltipToRight ? NotifyScrubHandleCentre : NotifyScrubHandleCentre - LabelSize.X, (NotifyHeight - TextSize.Y) * 0.5f);
 
 	if (NotifyDurationSizeX == 0.f)
 	{
@@ -1436,13 +1427,13 @@ int32 SPaperZDAnimNotifyNode::OnPaint(const FPaintArgs& Args, const FGeometry& A
 	}
 
 	// Text
-	FVector2D TextPosition = LabelPosition + TextBorderSize;
+	ZD::Slate::FVector2 TextPosition = LabelPosition + TextBorderSize;
 	if (bDrawTooltipToRight)
 	{
 		TextPosition.X += HalfScrubHandleWidth;
 	}
 
-	FVector2D DrawTextSize;
+	ZD::Slate::FVector2 DrawTextSize;
 	DrawTextSize.X = (NotifyDurationSizeX > 0.0f ? FMath::Min(NotifyDurationSizeX - ScrubHandleSize.X, TextSize.X) : TextSize.X);
 	DrawTextSize.Y = TextSize.Y;
 
@@ -1468,7 +1459,7 @@ int32 SPaperZDAnimNotifyNode::OnPaint(const FPaintArgs& Args, const FGeometry& A
 
 void SPaperZDAnimNotifyNode::DrawScrubHandle(float ScrubHandleCentre, FSlateWindowElementList& OutDrawElements, int32 ScrubHandleID, const FGeometry &AllottedGeometry, const FSlateRect& MyClippingRect, FLinearColor NodeColour) const
 {
-	FVector2D ScrubHandlePosition(ScrubHandleCentre - ScrubHandleSize.X / 2.0f, (NotifyHeight - ScrubHandleSize.Y) / 2.f);
+	ZD::Slate::FVector2 ScrubHandlePosition(ScrubHandleCentre - ScrubHandleSize.X / 2.0f, (NotifyHeight - ScrubHandleSize.Y) / 2.f);
 	FSlateDrawElement::MakeBox(
 		OutDrawElements,
 		ScrubHandleID,
@@ -1614,7 +1605,7 @@ int32 SPaperZDAnimNotifyTrack::OnPaint(const FPaintArgs& Args, const FGeometry& 
 			OutDrawElements,
 			CustomLayerId,
 			AllottedGeometry.ToPaintGeometry(),
-			TArray<FVector2D>({ FVector2D(0.0f, AllottedGeometry.GetLocalSize().Y), FVector2D(AllottedGeometry.GetLocalSize().X, AllottedGeometry.GetLocalSize().Y) }),
+			TArray<ZD::Slate::FVector2>({ ZD::Slate::FVector2(0.0f, AllottedGeometry.GetLocalSize().Y), ZD::Slate::FVector2(AllottedGeometry.GetLocalSize().X, AllottedGeometry.GetLocalSize().Y) }),
 			ESlateDrawEffect::None,
 			FLinearColor(0.1f, 0.1f, 0.1f, 0.3f)
 		);
@@ -1630,9 +1621,9 @@ int32 SPaperZDAnimNotifyTrack::OnPaint(const FPaintArgs& Args, const FGeometry& 
 		if (Value >= 0.0f)
 		{
 			float XPos = Value;
-			TArray<FVector2D> LinePoints;
-			LinePoints.Add(FVector2D(XPos, 0.f));
-			LinePoints.Add(FVector2D(XPos, AllottedGeometry.Size.Y));
+			TArray<ZD::Slate::FVector2> LinePoints;
+			LinePoints.Add(ZD::Slate::FVector2(XPos, 0.f));
+			LinePoints.Add(ZD::Slate::FVector2(XPos, AllottedGeometry.Size.Y));
 
 			FSlateDrawElement::MakeLines(
 				OutDrawElements,
@@ -1658,7 +1649,7 @@ FCursorReply SPaperZDAnimNotifyTrack::OnCursorQuery(const FGeometry& MyGeometry,
 	return FCursorReply::Unhandled();
 }
 
-FReply SPaperZDAnimNotifyTrack::OnNotifyNodeDragStarted(TSharedRef<SPaperZDAnimNotifyNode> NotifyNode, const FPointerEvent& MouseEvent, const FVector2D& ScreenNodePosition, const bool bDragOnMarker, int32 NotifyIndex)
+FReply SPaperZDAnimNotifyTrack::OnNotifyNodeDragStarted(TSharedRef<SPaperZDAnimNotifyNode> NotifyNode, const FPointerEvent& MouseEvent, const ZD::Slate::FVector2& ScreenNodePosition, const bool bDragOnMarker, int32 NotifyIndex)
 {
 	//Make sure that this node is selected
 	if (!NotifyNode->bSelected)
@@ -1688,7 +1679,7 @@ FReply SPaperZDAnimNotifyTrack::OnNotifyNodeDragStarted(TSharedRef<SPaperZDAnimN
 			NodesToDrag.Add(Node);
 		}
 
-		FVector2D DecoratorPosition = NodesToDrag[0]->GetPosition();
+		ZD::Slate::FVector2 DecoratorPosition = NodesToDrag[0]->GetPosition();
 		DecoratorPosition = CachedGeometry.LocalToAbsolute(DecoratorPosition);
 		return OnNodesDragStarted.Execute(NodesToDrag, DragBox, MouseEvent.GetScreenSpacePosition(), DecoratorPosition, bDragOnMarker);
 	}
@@ -1810,7 +1801,7 @@ void SPaperZDAnimNotifyTrack::HandleNodeDrop(TSharedPtr<SPaperZDAnimNotifyNode> 
 }
 
 
-int32 SPaperZDAnimNotifyTrack::GetHitNotifyNode(const FGeometry& MyGeometry, const FVector2D& CursorPosition)
+int32 SPaperZDAnimNotifyTrack::GetHitNotifyNode(const FGeometry& MyGeometry, const ZD::Slate::FVector2& CursorPosition)
 {
 	for (int32 I = NotifyNodes.Num() - 1; I >= 0; --I) //Run through from 'top most' Notify to bottom
 	{
@@ -1912,7 +1903,7 @@ FReply SPaperZDAnimNotifyTrack::OnMouseButtonUp(const FGeometry& MyGeometry, con
 	}
 	else if (bLeftMouseButton)
 	{
-		FVector2D CursorPos = MouseEvent.GetScreenSpacePosition();
+		ZD::Slate::FVector2 CursorPos = MouseEvent.GetScreenSpacePosition();
 		CursorPos = MyGeometry.AbsoluteToLocal(CursorPos);
 		int32 NotifyIndex = GetHitNotifyNode(MyGeometry, CursorPos);
 		LastClickedTime = CalculateTime(MyGeometry, MouseEvent.GetScreenSpacePosition());
@@ -1942,7 +1933,7 @@ FReply SPaperZDAnimNotifyTrack::OnMouseButtonUp(const FGeometry& MyGeometry, con
 
 FReply SPaperZDAnimNotifyTrack::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
 {
-	FVector2D CursorPos = MouseEvent.GetScreenSpacePosition();
+	ZD::Slate::FVector2 CursorPos = MouseEvent.GetScreenSpacePosition();
 	CursorPos = MyGeometry.AbsoluteToLocal(CursorPos);
 	int32 HitIndex = GetHitNotifyNode(MyGeometry, CursorPos);
 
@@ -1966,7 +1957,7 @@ FReply SPaperZDAnimNotifyTrack::OnMouseButtonDown(const FGeometry& MyGeometry, c
 	return FReply::Unhandled();
 }
 
-float SPaperZDAnimNotifyTrack::CalculateTime(const FGeometry& MyGeometry, FVector2D Position, bool bInputIsAbsolute)
+float SPaperZDAnimNotifyTrack::CalculateTime(const FGeometry& MyGeometry, ZD::Slate::FVector2 Position, bool bInputIsAbsolute)
 {
 	if (bInputIsAbsolute)
 	{
@@ -1978,7 +1969,7 @@ float SPaperZDAnimNotifyTrack::CalculateTime(const FGeometry& MyGeometry, FVecto
 
 TSharedPtr<SWidget> SPaperZDAnimNotifyTrack::GetContextMenu(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
 {	
-	FVector2D CursorPos = MouseEvent.GetScreenSpacePosition();
+	ZD::Slate::FVector2 CursorPos = MouseEvent.GetScreenSpacePosition();
 	int32 NodeIndex = GetHitNotifyNode(MyGeometry, MyGeometry.AbsoluteToLocal(CursorPos));
 	LastClickedTime = CalculateTime(MyGeometry, MouseEvent.GetScreenSpacePosition());
 
@@ -2351,7 +2342,7 @@ void SPaperZDAnimNotifyTrack::MakeNewNotifyPicker(FMenuBuilder& MenuBuilder, boo
 		{
 			const bool bChildOfObjectClass = InClass->IsChildOf(NotifyTypeClass::StaticClass());
 			const bool bMatchesFlags = !InClass->HasAnyClassFlags(CLASS_Hidden | CLASS_HideDropDown | CLASS_Deprecated | CLASS_Abstract);
-			return bChildOfObjectClass && bMatchesFlags && CastChecked<NotifyTypeClass>(InClass->ClassDefaultObject)->CanBePlaced(Sequence);
+			return bChildOfObjectClass && bMatchesFlags && CastChecked<NotifyTypeClass>(InClass->GetDefaultObject())->CanBePlaced(Sequence);
 		}
 
 		virtual bool IsUnloadedClassAllowed(const FClassViewerInitializationOptions& InInitOptions, const TSharedRef< const IUnloadedBlueprintData > InUnloadedClassData, TSharedRef< FClassViewerFilterFuncs > InFilterFuncs) override
@@ -2363,7 +2354,7 @@ void SPaperZDAnimNotifyTrack::MakeNewNotifyPicker(FMenuBuilder& MenuBuilder, boo
 			{
 				if (const UClass* NativeBaseClass = InUnloadedClassData->GetNativeParent())
 				{
-					bValidToPlace = CastChecked<NotifyTypeClass>(NativeBaseClass->ClassDefaultObject)->CanBePlaced(Sequence);
+					bValidToPlace = CastChecked<NotifyTypeClass>(NativeBaseClass->GetDefaultObject())->CanBePlaced(Sequence);
 				}
 			}
 
@@ -2873,8 +2864,8 @@ int32 SPaperZDAnimNotifyPanel::OnPaint(const FPaintArgs& Args, const FGeometry& 
 	//Needs to call parent, otherwise right click doesn't pass through the tracks, for some reason
 	LayerId = SCompoundWidget::OnPaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled);
 
-	FVector2D Origin = AllottedGeometry.AbsoluteToLocal(Marquee.Rect.GetUpperLeft());
-	FVector2D Extents = AllottedGeometry.AbsoluteToLocal(Marquee.Rect.GetSize());
+	ZD::Slate::FVector2 Origin = AllottedGeometry.AbsoluteToLocal(Marquee.Rect.GetUpperLeft());
+	ZD::Slate::FVector2 Extents = AllottedGeometry.AbsoluteToLocal(Marquee.Rect.GetSize());
 
 	if (Marquee.IsValid())
 	{
@@ -2905,8 +2896,8 @@ void SPaperZDAnimNotifyPanel::RefreshMarqueeSelectedNodes(const FGeometry& Panel
 
 			FSlateRect TrackClip = TrackGeo.GetLayoutBoundingRect();
 			FSlateRect PanelClip = PanelGeo.GetLayoutBoundingRect();
-			FVector2D PanelSpaceOrigin = TrackClip.GetTopLeft() - PanelClip.GetTopLeft();
-			FVector2D TrackSpaceOrigin = MarqueeRect.GetTopLeft() - PanelSpaceOrigin;
+			ZD::Slate::FVector2 PanelSpaceOrigin = TrackClip.GetTopLeft() - PanelClip.GetTopLeft();
+			ZD::Slate::FVector2 TrackSpaceOrigin = MarqueeRect.GetTopLeft() - PanelSpaceOrigin;
 			FSlateRect MarqueeTrackSpace(TrackSpaceOrigin, TrackSpaceOrigin + MarqueeRect.GetSize());
 
 			Track->RefreshMarqueeSelectedNodes(MarqueeTrackSpace, Marquee);
@@ -3114,7 +3105,7 @@ float SPaperZDAnimNotifyPanel::CalculateDraggedNodePos() const
 	return CurrentDragXPosition;
 }
 
-FReply SPaperZDAnimNotifyPanel::OnNotifyNodesDragStarted(TArray<TSharedPtr<SPaperZDAnimNotifyNode>> NotifyNodes, TSharedRef<SWidget> Decorator, const FVector2D& ScreenCursorPos, const FVector2D& ScreenNodePosition, const bool bDragOnMarker)
+FReply SPaperZDAnimNotifyPanel::OnNotifyNodesDragStarted(TArray<TSharedPtr<SPaperZDAnimNotifyNode>> NotifyNodes, TSharedRef<SWidget> Decorator, const ZD::Slate::FVector2& ScreenCursorPos, const ZD::Slate::FVector2& ScreenNodePosition, const bool bDragOnMarker)
 {
 	TSharedRef<SOverlay> NodeDragDecoratorOverlay = SNew(SOverlay);
 	TSharedRef<SBorder> NodeDragDecorator = SNew(SBorder)
@@ -3129,22 +3120,22 @@ FReply SPaperZDAnimNotifyPanel::OnNotifyNodesDragStarted(TArray<TSharedPtr<SPape
 		Track->DisconnectSelectedNodesForDrag(Nodes);
 	}
 
-	FBox2D OverlayBounds(Nodes[0]->GetScreenPosition(), Nodes[0]->GetScreenPosition() + FVector2D(Nodes[0]->GetDurationSize(), 0.0f));
+	ZD::Slate::FBox2 OverlayBounds(Nodes[0]->GetScreenPosition(), Nodes[0]->GetScreenPosition() + ZD::Slate::FVector2(Nodes[0]->GetDurationSize(), 0.0f));
 	for (int32 Idx = 1; Idx < Nodes.Num(); ++Idx)
 	{
 		TSharedPtr<SPaperZDAnimNotifyNode> Node = Nodes[Idx];
-		FVector2D NodePosition = Node->GetScreenPosition();
+		ZD::Slate::FVector2 NodePosition = Node->GetScreenPosition();
 		float NodeDuration = Node->GetDurationSize();
 
-		OverlayBounds += FBox2D(NodePosition, NodePosition + FVector2D(NodeDuration, 0.0f));
+		OverlayBounds += ZD::Slate::FBox2(NodePosition, NodePosition + ZD::Slate::FVector2(NodeDuration, 0.0f));
 	}
 
-	FVector2D OverlayOrigin = OverlayBounds.Min;
-	FVector2D OverlayExtents = OverlayBounds.GetSize();
+	ZD::Slate::FVector2 OverlayOrigin = OverlayBounds.Min;
+	ZD::Slate::FVector2 OverlayExtents = OverlayBounds.GetSize();
 	
 	for (TSharedPtr<SPaperZDAnimNotifyNode> Node : Nodes)
 	{
-		FVector2D OffsetFromFirst(Node->GetScreenPosition() - OverlayOrigin);
+		ZD::Slate::FVector2 OffsetFromFirst(Node->GetScreenPosition() - OverlayOrigin);
 
 		NodeDragDecoratorOverlay->AddSlot()
 			.Padding(FMargin(OffsetFromFirst.X, OffsetFromFirst.Y, 0.0f, 0.0f))
@@ -3159,7 +3150,7 @@ FReply SPaperZDAnimNotifyPanel::OnNotifyNodesDragStarted(TArray<TSharedPtr<SPape
 	return FReply::Handled().BeginDragDrop(FNotifyDragDropOp::New(Nodes, NodeDragDecorator, NotifyTracks, AnimSequence, ScreenCursorPos, OverlayOrigin, OverlayExtents, CurrentDragXPosition, PanRequestDelegate, OnSnapPosition, UpdateDelegate));
 }
 
-void SPaperZDAnimNotifyPanel::PanInputViewRange(int32 ScreenDelta, FVector2D ScreenViewSize)
+void SPaperZDAnimNotifyPanel::PanInputViewRange(int32 ScreenDelta, ZD::Slate::FVector2 ScreenViewSize)
 {
 	FTrackScaleInfo ScaleInfo(ViewInputMin.Get(), ViewInputMax.Get(), 0.f, 0.f, ScreenViewSize);
 

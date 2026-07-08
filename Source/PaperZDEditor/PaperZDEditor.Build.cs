@@ -30,17 +30,6 @@ public class PaperZDEditor : ModuleRules
                 Path.Combine(ModuleDirectory, "Private/Graphs"),
                 Path.Combine(ModuleDirectory, "Private/Graphs/Nodes"),
                 Path.Combine(ModuleDirectory, "Private/Graphs/Nodes/Slate"),
-				/*"PaperZDEditor/Private",
-                "PaperZDEditor/Private/Factories",
-                "PaperZDEditor/Private/AssetTypeActions",
-                "PaperZDEditor/Private/Editors",
-                "PaperZDEditor/Private/Editors/Slate",
-                "PaperZDEditor/Private/Editors/Util",
-                "PaperZDEditor/Private/Editors/DetailCustomizations",
-                "PaperZDEditor/Private/Compilers",
-                "PaperZDEditor/Private/Graphs",
-                "PaperZDEditor/Private/Graphs/Nodes",
-                "PaperZDEditor/Private/Graphs/Nodes/Slate",*/
 				// ... add other private include paths required here ...
 			}
 			);
@@ -51,7 +40,6 @@ public class PaperZDEditor : ModuleRules
 			{
 				"Core",
                 "Paper2D",
-                //Check which are needed
                 "UnrealEd",
 				// ... add other public dependencies that you statically link with here ...
 			}
@@ -87,10 +75,16 @@ public class PaperZDEditor : ModuleRules
                 "SequencerWidgets",
                 "EditorWidgets",
                 "ApplicationCore",
+                "SubobjectDataInterface",
+                "SequencerCore",
+
+                //Tools
+                "Paper2DEditor",
+                "ToolWidgets",
+                "RenderCore",
 
                 //Plugin Management
                 "Projects",
-                
 
                 //ENDCHECK
                 "PaperZD"
@@ -105,5 +99,11 @@ public class PaperZDEditor : ModuleRules
 				// ... add any modules that your module loads dynamically here ...
 			}
 			);
-	}
+
+#if UE_5_1_OR_LATER
+        PrivateDefinitions.Add("ZD_VERSION_INLINED_CPP_SUPPORT=1");
+#else
+		PrivateDefinitions.Add("ZD_VERSION_INLINED_CPP_SUPPORT=0");
+#endif
+    }
 }

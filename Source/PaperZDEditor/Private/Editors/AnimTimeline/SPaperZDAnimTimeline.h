@@ -8,6 +8,11 @@
 #include "Templates/SharedPointer.h"
 #include "ITimeSlider.h"
 #include "ITransportControl.h"
+#include "Util/PaperZDVersionCompatibility.h"
+
+#if PAPERZD_UE_5_3_OR_LATER
+#include "AnimatedRange.h"
+#endif
 
 class FPaperZDAnimModel;
 class FPaperZDAnimTimeSliderController;

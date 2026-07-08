@@ -6,9 +6,13 @@
 #include "Widgets/DeclarativeSyntaxSupport.h"
 #include "Widgets/SCompoundWidget.h"
 #include "ITimeSlider.h"
+#include "Util/PaperZDVersionCompatibility.h"
 
-//class FPaintArgs;
-//class FSlateWindowElementList;
+#if PAPERZD_UE_5_3_OR_LATER
+#include "AnimatedRange.h"
+#endif
+
+//fwd
 class SPaperZDAnimOutliner;
 class FPaperZDAnimTimelineTrack;
 

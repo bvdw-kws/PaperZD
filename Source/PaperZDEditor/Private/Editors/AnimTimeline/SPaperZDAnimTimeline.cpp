@@ -24,6 +24,7 @@
 #include "Widgets/Input/SSpinBox.h"
 #include "EditorWidgetsModule.h"
 #include "Framework/MultiBox/MultiBoxBuilder.h"
+#include "MovieSceneFwd.h"
 
 #define LOCTEXT_NAMESPACE "PaperZDEditor_AnimTimeline"
 

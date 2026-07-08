@@ -6,6 +6,10 @@
 #include "MovieSceneTimeHelpers.h"
 #include "AnimSequences/PaperZDAnimSequence.h"
 
+#if ZD_VERSION_INLINED_CPP_SUPPORT
+#include UE_INLINE_GENERATED_CPP_BY_NAME(PaperZDMovieSceneAnimationSection)
+#endif
+
 #define LOCTEXT_NAMESPACE "PaperZDMovieSceneAnimationSection"
 
 FPaperZDMovieSceneAnimationParams::FPaperZDMovieSceneAnimationParams()
@@ -16,6 +20,7 @@ FPaperZDMovieSceneAnimationParams::FPaperZDMovieSceneAnimationParams()
 	PlayRate = 1.f;
 	bReverse = false;
 	Weight.SetDefault(1.f);
+	SlotName = TEXT("DefaultSlot");
 }
 
 float FPaperZDMovieSceneAnimationParams::GetDuration() const
@@ -36,11 +41,11 @@ UPaperZDMovieSceneAnimationSection::UPaperZDMovieSceneAnimationSection(const FOb
 {
 	// Section template relies on always restoring state for objects when they are no longer animating. This is how it releases animation control.
 	EvalOptions.CompletionMode = EMovieSceneCompletionMode::RestoreState;
+	BlendType = EMovieSceneBlendType::Absolute;
 	
 #if WITH_EDITOR
 	//Store Playrate
 	PreviousPlayRate = Params.PlayRate;
-	BlendType = EMovieSceneBlendType::Absolute;
 
 	//Weight setup
 	static FMovieSceneChannelMetaData MetaData("Weight", LOCTEXT("WeightChannelName", "Weight"));

@@ -35,10 +35,15 @@
 #include "Editors/DetailCustomizations/AnimGraphNodeDetailCustomization.h"
 #include "Editors/DetailCustomizations/TransitionGraphNodeDetailCustomization.h"
 #include "Editors/DetailCustomizations/AnimSequenceDetailCustomization.h"
+#include "Editors/DetailCustomizations/PaperZDComponentReferenceCustomization.h"
+#include "Editors/DetailCustomizations/FlipbookAnimDataSourceCustomization.h"
 
 //For Sequencer support
 #include "ISequencerModule.h"
 #include "PaperZDAnimationTrackEditor.h"
+
+//Tools
+#include "Tools/PaperZDContentBrowserExtension.h"
 
 #define LOCTEXT_NAMESPACE "FPaperZDEditorModule"
 void FPaperZDEditorModule::StartupModule()
@@ -68,6 +73,12 @@ void FPaperZDEditorModule::StartupModule()
 	//Register the custom graph factories
 	RegisterGraphFactories();
 
+	//Register tools
+    if (!IsRunningCommandlet())
+    {
+        FPaperZDContentBrowserExtension::InstallHooks();
+    }
+
 	//Finally register the EditorProxy, so the runtime part can configure editor-only functionalities when this module is up and running
 	FPaperZDRuntimeEditorProxy::Register();
 }
@@ -78,6 +89,11 @@ void FPaperZDEditorModule::ShutdownModule()
 	UnregisterGraphFactories();
 
 	FPaperZDAnimBPEditor::UnregisterDefaultEventNodes();
+
+    if (!IsRunningCommandlet())
+    {
+        FPaperZDContentBrowserExtension::RemoveHooks();
+    }
 }
 
 void FPaperZDEditorModule::RegisterCompiler()
@@ -89,7 +105,6 @@ void FPaperZDEditorModule::RegisterCompiler()
 	FPaperZDAnimBPCompilerContext::RegisterCompileHandleFactory<FPaperZDCompilerFactory_Base>();
 	FPaperZDAnimBPCompilerContext::RegisterCompileHandleFactory<FPaperZDCompilerFactory_StateMachine>();
 	FPaperZDAnimBPCompilerContext::RegisterCompileHandleFactory<FPaperZDCompilerFactory_CacheAnimation>();
-	//FPaperZDAnimBPCompilerContext::RegisterCompileHandleFactory<FPaperZDCompilerFactory_CustomNotify>();
 }
 
 void FPaperZDEditorModule::RegisterSettings()
@@ -159,6 +174,8 @@ void FPaperZDEditorModule::RegisterCustomizations()
 	PropertyModule.RegisterCustomClassLayout(UPaperZDAnimGraphNode_Base::StaticClass()->GetFName(), FOnGetDetailCustomizationInstance::CreateStatic(&FPaperZDAnimGraphNodeDetailCustomization::MakeInstance));
 	PropertyModule.RegisterCustomClassLayout(UPaperZDStateGraphNode_Transition::StaticClass()->GetFName(), FOnGetDetailCustomizationInstance::CreateStatic(&FPaperZDTransitionGraphNodeDetailCustomization::MakeInstance));
 	PropertyModule.RegisterCustomClassLayout(UPaperZDAnimSequence::StaticClass()->GetFName(), FOnGetDetailCustomizationInstance::CreateStatic(&FPaperZDAnimSequenceDetailCustomization::MakeInstance));
+	PropertyModule.RegisterCustomPropertyTypeLayout("PaperZDComponentReference", FOnGetPropertyTypeCustomizationInstance::CreateStatic(&FPaperZDComponentReferenceCustomization::MakeInstance));
+	PropertyModule.RegisterCustomPropertyTypeLayout("PaperZDFlipbookAnimDataSource", FOnGetPropertyTypeCustomizationInstance::CreateStatic(&FPaperZDFlipbookAnimDataSourceCustomization::MakeInstance));
 	//PropertyModule.RegisterCustomClassLayout(UPaperZDAnimGraphNode_Transition::StaticClass()->GetFName(), FOnGetDetailCustomizationInstance::CreateStatic(&FAnimGraphNodeDetailCustomization::MakeInstance));
 }
 

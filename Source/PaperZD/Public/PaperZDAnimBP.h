@@ -8,7 +8,7 @@
 class UPaperZDAnimationSource;
 
 /**
- * Class responsible of driving animation for 2d characters.
+ * Class responsible for driving animation for 2d characters.
  * Compiles into PaperZDAnimInstance, which is the runtime compiled class that works in-game.
  */
 UCLASS(Blueprintable)
@@ -20,11 +20,11 @@ class PAPERZD_API UPaperZDAnimBP : public UBlueprint
 public:
 	/* The animation graph. */
 	UPROPERTY()
-	class UEdGraph* AnimationGraph = nullptr;
+	TObjectPtr<class UEdGraph> AnimationGraph = nullptr;
 
 	/* Animation source that we're implementing. */
 	UPROPERTY(AssetRegistrySearchable, VisibleDefaultsOnly, Category = "PaperZD")
-	UPaperZDAnimationSource* SupportedAnimationSource = nullptr;
+	TObjectPtr<UPaperZDAnimationSource> SupportedAnimationSource = nullptr;
 	
 private:
 	/* Names of the registered notifies. */

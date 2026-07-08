@@ -3,6 +3,10 @@
 #include "IPaperZDAnimInstanceManager.h"
 #include "GameFramework/Actor.h"
 
+#if ZD_VERSION_INLINED_CPP_SUPPORT
+#include UE_INLINE_GENERATED_CPP_BY_NAME(IPaperZDAnimInstanceManager)
+#endif
+
 AActor* IPaperZDAnimInstanceManager::GetOwningActor() const
 {
 	return nullptr;
@@ -11,6 +15,11 @@ AActor* IPaperZDAnimInstanceManager::GetOwningActor() const
 UPrimitiveComponent* IPaperZDAnimInstanceManager::GetRenderComponent() const
 {
 	return nullptr;
+}
+
+TArray<FPaperZDLayerLinkData> IPaperZDAnimInstanceManager::GetLayerLinkData() const
+{
+	return TArray<FPaperZDLayerLinkData>();
 }
 
 UWorld* IPaperZDAnimInstanceManager::OnGetWorld() const

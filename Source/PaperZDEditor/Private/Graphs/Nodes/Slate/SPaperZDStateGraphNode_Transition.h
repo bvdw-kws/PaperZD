@@ -8,6 +8,7 @@
 #include "Widgets/SWidget.h"
 #include "SNodePanel.h"
 #include "SGraphNode.h"
+#include "Editors/Util/PaperZDSlateSupport.h"
 
 //Fwd
 class SToolTip;
@@ -23,7 +24,7 @@ public:
 
 	//~ SNodePanel::SNode interface
 	virtual void GetNodeInfoPopups(FNodeInfoContext* Context, TArray<FGraphInformationPopupInfo>& Popups) const override;
-	virtual void MoveTo(const FVector2D& NewPosition, FNodeSet& NodeFilter, bool bMarkDirty = true) override;
+	virtual void MoveTo(const ZD::Slate::FVector2& NewPosition, FNodeSet& NodeFilter, bool bMarkDirty = true) override;
 	virtual bool RequiresSecondPassLayout() const override;
 	virtual void PerformSecondPassLayout(const TMap< UObject*, TSharedRef<SNode> >& NodeToWidgetLookup) const override;
 	//~ End of SNodePanel::SNode interface

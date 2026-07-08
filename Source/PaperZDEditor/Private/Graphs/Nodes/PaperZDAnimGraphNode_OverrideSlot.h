@@ -4,6 +4,7 @@
 
 #include "Graphs/Nodes/PaperZDAnimGraphNode_Base.h"
 #include "AnimNodes/PaperZDAnimNode_OverrideSlot.h"
+#include "EdGraph/EdGraphNodeUtils.h"
 #include "PaperZDAnimGraphNode_OverrideSlot.generated.h"
 
 /**
